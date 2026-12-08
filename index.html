@@ -359,6 +359,14 @@ button,input,select{font:inherit;letter-spacing:inherit}button{cursor:pointer}a{
 .explore-foot{text-align:center;padding:26px 0 8px}
 .top10-rank{position:absolute;z-index:3;left:2px;bottom:30px;font-size:clamp(2.6rem,9vw,4.4rem);font-weight:900;line-height:.78;pointer-events:none;color:#fff;-webkit-text-stroke:3px #000;text-shadow:0 6px 22px #000c}
 @media(max-width:760px){.cast-person{flex-basis:76px}.cast-avatar,.cast-avatar-wrap{width:58px;height:58px}.explore-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.cast-name{font-size:.69rem}}
+/* household: kids profiles */
+.profile-chip{gap:7px}
+.pc-avatar{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:.62rem;font-weight:800;color:#111;flex:none;line-height:1}
+.pc-kids{font-size:.55rem;font-weight:800;letter-spacing:.06em;padding:2px 5px;border-radius:5px;background:#ffd60a;color:#111}
+.profile-kids{border-left-color:#ffd60a;color:#ffd60a}
+.profile-kids.on{background:#ffd60a;color:#111;border-color:#ffd60a}
+.kids-hidden{display:none!important}
+.kids-blocked{color:#ff9d9d;font-weight:700}
 /* cold-start splash */
 #splash{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#000;transition:opacity .5s ease,visibility .5s}
 #splash.done{opacity:0;visibility:hidden;pointer-events:none}
@@ -1195,7 +1203,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
     <h2 id="authHeading">Welcome back.</h2>
     <p class="auth-intro" id="authIntro">Sign in to your CineFrame account.</p>
     <div class="device-profiles">
-      <p class="dp-label">On this device</p>
+      <p class="dp-label">Profiles on this device</p>
       <div class="device-profiles-row" id="deviceProfiles"></div>
     </div>
     <div class="auth-tabs" id="authTabs" role="tablist" aria-label="Account access">
@@ -1244,7 +1252,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
     <p class="auth-footnote">Your account is managed securely by Supabase. Never share your password or verification links.</p>
   </section>
 </div>
-<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.12.0</span></footer>
+<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.13.0</span></footer>
 <div class="install-nudge" id="installNudge" hidden role="region" aria-label="Install CineFrame"><span class="install-text">Install CineFrame — full-screen app, works offline</span><button class="install-go" id="installGo" type="button">Install</button><button class="install-close" id="installClose" type="button" aria-label="Dismiss">×</button></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -1253,7 +1261,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
 const API_BASE = '/api/tmdb-proxy';
 const IMG = 'https://image.tmdb.org/t/p/';
 const VIDRIFT_BASE = 'https://embed.vidrift.net/embed';
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.13.0';
 // Provider lineup — bench-verified in TWO network regimes (healthy morning round
 // and a degraded round where several servers failed outright, i.e. garbage-wifi
 // conditions). Composite score = route success + speed + stability (jitter) +
@@ -1628,33 +1636,112 @@ addEventListener('load',()=>setTimeout(checkVisualZoom,1200),{once:true});
 addEventListener('resize',()=>setTimeout(checkVisualZoom,500));
 /* device profiles: separate watchlist/history per profile on this phone */
 const PROFILE_COLORS=['#e50914','#ffd60a','#22c55e','#3b82f6','#a855f7','#ec4899','#14b8a6'];
+/* Mature US certifications hidden by a Kids profile. Unknown ratings are
+   allowed at browse time but checked again before playback starts. */
+const KIDS_BLOCKED_CERTS=new Set(['PG-13','R','NC-17','TV-14','TV-MA']);
 function getProfiles(){const v=safeStore.get('cineframe_profiles',[]);return Array.isArray(v)?v:[]}
 function getActiveProfileId(){return safeStore.get('cineframe_active_profile','default')}
+function activeProfile(){const id=getActiveProfileId();if(id==='default')return {id:'default',name:'Main',color:'#e50914',kids:false};return getProfiles().find(p=>p.id===id)||null}
+function isKidsMode(){return Boolean(activeProfile()?.kids)}
+function kidsCertMap(){const v=safeStore.get('cineframe_cert_map',{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}
+function isBlockedCert(cert){return KIDS_BLOCKED_CERTS.has(String(cert||'').trim().toUpperCase())}
+function rememberKidsCert(item,cert){
+  if(!cert)return;
+  const map=kidsCertMap(),key=mediaType(item)+':'+Number(item.id);
+  if(map[key]===cert)return;
+  map[key]=cert;
+  const keys=Object.keys(map);
+  if(keys.length>600)delete map[keys[0]];
+  safeStore.set('cineframe_cert_map',map);
+  applyKidsVisibility();
+}
+function kidsBlocksItem(item){
+  if(!isKidsMode())return false;
+  return isBlockedCert(kidsCertMap()[mediaType(item)+':'+Number(item.id)]);
+}
+async function kidsAllows(item){
+  if(!isKidsMode())return true;
+  const key=mediaType(item)+':'+Number(item.id);
+  const known=kidsCertMap()[key];
+  if(known!==undefined)return !isBlockedCert(known);
+  try{
+    const ratings=await ageRatingOf(item);
+    const cert=ratings?.[0]?.cert||'';
+    if(cert){rememberKidsCert(item,cert);return !isBlockedCert(cert)}
+  }catch(_){}
+  return true;
+}
+function applyKidsVisibility(){
+  const kids=isKidsMode(),map=kidsCertMap();
+  document.querySelectorAll('.movie-card[data-card-id]').forEach(card=>{
+    const key=card.dataset.cardType+':'+card.dataset.cardId;
+    card.classList.toggle('kids-hidden',kids&&isBlockedCert(map[key]));
+  });
+}
+function pinHash(pin){let h=5381;const raw=String(pin);for(let i=0;i<raw.length;i++)h=((h*33)^raw.charCodeAt(i))>>>0;return 'h'+h.toString(36)}
+function askPin(profile){
+  const value=prompt(`Enter the PIN for "${profile?.name||'this profile'}"`);
+  if(value===null)return false;
+  return pinHash(value)===profile?.pinHash;
+}
 function renderProfileChips(){
   const host=$('deviceProfiles');if(!host)return;
   const profiles=getProfiles(),active=getActiveProfileId();
-  const chip=(id,label,color)=>`<button type="button" class="profile-chip${active===id?' active':''}" data-profile="${escapeHtml(id)}" style="--pc:${color}" aria-pressed="${active===id?'true':'false'}">${escapeHtml(label)}</button>`;
-  host.innerHTML=chip('default','Main','#e50914')
-    +profiles.map(p=>chip(p.id,p.name,p.color)).join('')
+  const activeP=active==='default'?{kids:false}:profiles.find(p=>p.id===active);
+  const chip=(id,label,color,kids,pin)=>`<button type="button" class="profile-chip${active===id?' active':''}" data-profile="${escapeHtml(id)}" style="--pc:${color}" aria-pressed="${active===id?'true':'false'}" title="${kids?'Kids profile':''}${pin?' · PIN protected':''}"><span class="pc-avatar" style="background:${color}">${escapeHtml(String(label).trim().slice(0,1).toUpperCase()||'?')}</span><span>${escapeHtml(label)}</span>${kids?'<span class="pc-kids">KIDS</span>':''}</button>`;
+  host.innerHTML=chip('default','Main','#e50914',false,false)
+    +profiles.map(p=>chip(p.id,p.name,p.color,p.kids,p.pinHash)).join('')
     +'<button type="button" class="profile-chip profile-add" id="profileAddBtn">＋ Add</button>'
+    +(active!=='default'?`<button type="button" class="profile-chip profile-kids${activeP?.kids?' on':''}" id="profileKidsBtn" title="Hide and block mature titles for this profile">Kids ${activeP?.kids?'ON':'OFF'}</button>`:'')
     +(active!=='default'?'<button type="button" class="profile-chip profile-del" id="profileDeleteBtn" title="Delete this profile">Delete</button>':'');
 }
 function switchProfile(id){
+  const fromId=getActiveProfileId();
+  if(fromId!==id&&fromId!=='default'){
+    const from=getProfiles().find(x=>x.id===fromId);
+    if(from?.kids&&from.pinHash&&!askPin(from)){toast('PIN required to leave the Kids profile');return false}
+  }
   safeStore.set('cineframe_active_profile',id);
   updateWatchCount();renderContinue();
   if(state.page==='watchlist')renderWatchlistPage();
+  if(state.page==='category')renderGridWithFilter();
+  if(state.page==='search')renderSearchResults();
+  applyKidsVisibility();
   schedulePersonalized();loadAiringSoon().catch(()=>{});
   renderProfileChips();
-  const p=getProfiles().find(x=>x.id===id);
+  const p=id==='default'?{name:'Main'}:getProfiles().find(x=>x.id===id);
   toast(id==='default'?'Switched to Main profile':'Switched to '+(p?.name||'profile'));
+  return true;
+}
+function toggleKidsForActive(){
+  const id=getActiveProfileId();
+  if(id==='default'){toast('Kids mode is for added profiles — tap ＋ Add to create one');return}
+  const profiles=getProfiles(),p=profiles.find(x=>x.id===id);
+  if(!p)return;
+  if(!p.kids){
+    if(!confirm(`Turn on Kids mode for "${p.name}"?\n\nMature titles (PG-13, R, TV-14, TV-MA) will be hidden and blocked from playing.`))return;
+    const pin=String(prompt('Optional: set a 4-digit PIN to leave Kids mode. Leave blank for no PIN.','')||'').trim();
+    p.kids=true;
+    if(/^\d{4,6}$/.test(pin))p.pinHash=pinHash(pin);else delete p.pinHash;
+  }else{
+    if(p.pinHash&&!askPin(p)){toast('PIN required to turn off Kids mode');return}
+    p.kids=false;delete p.pinHash;
+  }
+  safeStore.set('cineframe_profiles',profiles);
+  applyKidsVisibility();renderProfileChips();schedulePersonalized();
+  toast(p.kids?`Kids mode on for ${p.name}`:`Kids mode off for ${p.name}`);
 }
 function addProfile(){
   const name=String(prompt('Name this profile (e.g. "Kids")','')||'').trim().slice(0,24);
   if(!name)return;
-  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  const color=PROFILE_COLORS[getProfiles().length%PROFILE_COLORS.length];
-  safeStore.set('cineframe_profiles',[...getProfiles(),{id,name,color}]);
-  switchProfile(id);
+  const kids=confirm('Make this a Kids profile?\n\nMature titles (PG-13, R, TV-14, TV-MA) will be hidden and blocked from playing.');
+  const profile={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,color:PROFILE_COLORS[getProfiles().length%PROFILE_COLORS.length],kids:Boolean(kids)};
+  if(kids){
+    const pin=String(prompt('Optional: set a 4-digit PIN to leave this Kids profile. Leave blank for no PIN.','')||'').trim();
+    if(/^\d{4,6}$/.test(pin))profile.pinHash=pinHash(pin);
+  }
+  safeStore.set('cineframe_profiles',[...getProfiles(),profile]);
+  switchProfile(profile.id);
 }
 function deleteProfile(id){
   const profiles=getProfiles(),p=profiles.find(x=>x.id===id);
@@ -1668,6 +1755,7 @@ document.addEventListener('click',e=>{
   const chip=e.target.closest('[data-profile]');
   if(chip){switchProfile(chip.dataset.profile);return}
   if(e.target.closest('#profileAddBtn')){addProfile();return}
+  if(e.target.closest('#profileKidsBtn')){toggleKidsForActive();return}
   if(e.target.closest('#profileDeleteBtn')){deleteProfile(getActiveProfileId());return}
 });
 /* zen mode: persist + toggle */
@@ -1694,7 +1782,7 @@ function initNetworkGuard(){
   window.addEventListener('popstate',()=>{if(suppressPopBack){suppressPopBack=false;return}const stack=[...document.querySelectorAll('.overlay.open')];const top=stack.sort((a,b)=>(Number(getComputedStyle(a).zIndex)||80)-(Number(getComputedStyle(b).zIndex)||80)).at(-1);if(top)closeOverlay(top.id)});
 }
 function setLoadingRow(id,count=7){$(id).innerHTML=Array.from({length:count},()=>'<div class="movie-card"><div class="poster skeleton"></div><div class="card-copy"><div class="skeleton" style="height:13px;border-radius:4px"></div><div class="skeleton" style="height:10px;width:55%;margin-top:8px;border-radius:4px"></div></div></div>').join('')}
-function cardMarkup(item){const id=Number(item.id);const type=mediaType(item);state.itemCache[`${type}:${id}`]=normalize(item,type);const inList=getWatchlist().some(x=>Number(x.id)===id&&mediaType(x)===type);const ds=isDataSaver();const progressSeconds=Math.max(0,Number(item.progressSeconds)||0),durationSeconds=Math.max(0,Number(item.durationSeconds)||0);const progress=durationSeconds>0&&progressSeconds>0?Math.min(100,progressSeconds/durationSeconds*100):0;const subline=type==='tv'&&Number(item.season)>0&&Number(item.episode)>0?`S${Number(item.season)} · E${Number(item.episode)}`:null;return `<article class="movie-card" data-card-id="${id}" data-card-type="${type}"><button class="card-open" type="button" aria-label="Details for ${escapeHtml(titleOf(item))}" onclick="openDetailsById('${type}',${id})"><img class="poster" src="${posterOf(item,ds?'w185':'w342')}" srcset="${item?.poster_path&&!ds?`${IMG}w342${item.poster_path} 342w, ${IMG}w500${item.poster_path} 500w, ${IMG}w780${item.poster_path} 780w`:''}" sizes="${ds?'154px':'(max-width:760px) 44vw, 252px'}" alt="" loading="lazy" decoding="async" fetchpriority="low" onerror="imageFallback(this)"><div class="card-copy"><div class="card-title">${escapeHtml(titleOf(item))}</div><div class="card-meta"><span>${subline||yearOf(item)}</span><span class="score">${subline?'Continue episode':`★ ${ratingOf(item)}`}</span></div>${progress>0?`<div class="card-progress" role="img" aria-label="Watched ${Math.round(progress)} percent"><span style="width:${progress.toFixed(2)}%"></span></div>`:''}</div></button><button class="card-watch" onclick="toggleWatchlist(${id},'${type}',this)" aria-label="${inList?'Remove from':'Add to'} My List">${inList?'✓':'＋'}</button></article>`}
+function cardMarkup(item){const id=Number(item.id);const type=mediaType(item);state.itemCache[`${type}:${id}`]=normalize(item,type);const inList=getWatchlist().some(x=>Number(x.id)===id&&mediaType(x)===type);const ds=isDataSaver();const progressSeconds=Math.max(0,Number(item.progressSeconds)||0),durationSeconds=Math.max(0,Number(item.durationSeconds)||0);const progress=durationSeconds>0&&progressSeconds>0?Math.min(100,progressSeconds/durationSeconds*100):0;const subline=type==='tv'&&Number(item.season)>0&&Number(item.episode)>0?`S${Number(item.season)} · E${Number(item.episode)}`:null;return `<article class="movie-card${kidsBlocksItem(item)?' kids-hidden':''}" data-card-id="${id}" data-card-type="${type}"><button class="card-open" type="button" aria-label="Details for ${escapeHtml(titleOf(item))}" onclick="openDetailsById('${type}',${id})"><img class="poster" src="${posterOf(item,ds?'w185':'w342')}" srcset="${item?.poster_path&&!ds?`${IMG}w342${item.poster_path} 342w, ${IMG}w500${item.poster_path} 500w, ${IMG}w780${item.poster_path} 780w`:''}" sizes="${ds?'154px':'(max-width:760px) 44vw, 252px'}" alt="" loading="lazy" decoding="async" fetchpriority="low" onerror="imageFallback(this)"><div class="card-copy"><div class="card-title">${escapeHtml(titleOf(item))}</div><div class="card-meta"><span>${subline||yearOf(item)}</span><span class="score">${subline?'Continue episode':`★ ${ratingOf(item)}`}</span></div>${progress>0?`<div class="card-progress" role="img" aria-label="Watched ${Math.round(progress)} percent"><span style="width:${progress.toFixed(2)}%"></span></div>`:''}</div></button><button class="card-watch" onclick="toggleWatchlist(${id},'${type}',this)" aria-label="${inList?'Remove from':'Add to'} My List">${inList?'✓':'＋'}</button></article>`}
 function renderRow(id,items){const rowEl=$(id);if(!rowEl)return;rowEl.innerHTML=items?.length?items.slice(0,20).map(cardMarkup).join(''):'<div class="empty">No titles found.</div>';updateShelfForRow(id);syncWatchButtons()} 
 function syncWatchButtons(){document.querySelectorAll('.movie-card[data-card-id]').forEach(card=>{const id=card.dataset.cardId,type=card.dataset.cardType;const saved=getWatchlist().some(x=>Number(x.id)===Number(id)&&mediaType(x)===type);const button=card.querySelector('.card-watch');if(button){button.textContent=saved?'✓':'＋';button.setAttribute('aria-label',saved?'Remove from My List':'Add to My List')}})}
 function setHero(item){if(!item)return;state.hero=item;const resumeHit=getHistory().find(x=>Number(x.id)===Number(item.id)&&mediaType(x)===mediaType(item)&&Number(x.progressSeconds)>15);const resumeLabel=resumeHit?(mediaType(item)==='tv'?`Resume S${Number(resumeHit.season)||1} E${Number(resumeHit.episode)||1}`:'Resume'):null;state.heroResume=resumeHit?{season:Number(resumeHit.season)||1,episode:Number(resumeHit.episode)||1}:null;const back=backdropOf(item,isDataSaver()?'w300':isPhoneLayout()?'w780':'w1280');$('heroBackdrop').style.backgroundImage=back?`url("${back}")`:'';$('heroTitle').textContent=titleOf(item);$('heroOverview').textContent=item.overview||'Discover the details and find your next watch.';$('heroMeta').innerHTML=`<span class="rating">${ratingOf(item)==='NR'?'NR':`★ ${ratingOf(item)}`}</span><span>${yearOf(item)}</span><span class="tag">${mediaType(item)==='tv'?'SERIES':'MOVIE'}</span>${item.adult?'<span class="tag">18+</span>':''}`;$('heroPlay').querySelector('span').textContent=resumeLabel||'Play';}
@@ -1955,7 +2043,7 @@ async function openDetailsById(type,id){
   await openDetails(item);
 }
 async function openDetails(item){const requestId=++state.detailRequestId;const exploreSheet=$('exploreOverlay');if(exploreSheet?.classList.contains('open'))exploreSheet.style.zIndex='79';state.selected=normalize(item,mediaType(item));updateDetailBackButton();const detailModal=$('detailOverlay').querySelector('.modal');if(detailModal)detailModal.scrollTop=0;const resumeEntry=getHistory().find(x=>Number(x.id)===Number(item.id)&&mediaType(x)===mediaType(item));state.currentSeason=Number(resumeEntry?.season)||1;state.currentEpisode=Number(resumeEntry?.episode)||1;$('detailTitle').textContent=titleOf(item);$('detailType').textContent=mediaType(item)==='tv'&&item.original_language==='ja'&&((item.genre_ids||[]).includes(16)||(item.genres||[]).some(g=>Number(g.id)===16))?'ANIME':mediaType(item)==='tv'?'SERIES':'MOVIE';const detailHero=$('detailHero');const detailArtwork=$('detailHeroArtwork');detailHero.style.backgroundImage='none';detailHero.style.backgroundColor='#1c1c1e';const setHeroArtwork=(data)=>{if(!detailArtwork||state.selected?.id!==item.id)return;detailArtwork.onload=null;detailArtwork.onerror=null;detailArtwork.removeAttribute('src');detailArtwork.style.display='block';detailArtwork.style.width='100%';detailArtwork.style.height='100%';detailArtwork.style.objectFit='cover';detailArtwork.style.objectPosition='center';const paths=[data?.backdrop_path,data?.poster_path].filter(Boolean);const candidates=paths.flatMap((path,i)=>i===0?[IMG+'w1280'+path,IMG+'original'+path,IMG+'w780'+path]:[IMG+'w500'+path,IMG+'w342'+path]);let index=0;if(!candidates.length){detailArtwork.style.display='none';return}detailArtwork.onerror=()=>{index++;if(index<candidates.length){detailArtwork.src=candidates[index]}else{detailArtwork.onerror=null;detailArtwork.style.display='none'}};detailArtwork.src=candidates[0]};setHeroArtwork(item);$('detailMeta').innerHTML=`<span class="rating">★ ${ratingOf(item)}</span><span class="age-rating" id="detailAgeRating" hidden></span><span>${yearOf(item)}</span><span>${mediaType(item)==='tv'?(item.number_of_seasons?`${item.number_of_seasons} seasons`:'TV series'):(item.runtime?`${item.runtime} min`:'Movie')}</span><span class="tag">${item.status||'TITLE'}</span>`;
-  const ageElement=$('detailAgeRating');if(ageElement){ageElement.hidden=true;ageElement.textContent='';ageRatingOf(item).then(ratings=>{if(requestId!==state.detailRequestId||Number(state.selected?.id)!==Number(item.id)||!ratings.length)return;ageElement.innerHTML=ratings.map(({country,cert})=>`<span class="age-rating-item"><span class="age-rating-country">${escapeHtml(country)}</span>: ${escapeHtml(cert)}</span>`).join('');ageElement.hidden=false})}$('detailOverview').textContent=item.overview||'No synopsis is available for this title.';$('detailGenres').textContent=(item.genres||[]).map(g=>g.name).join(' · ');updateDetailListButton();$('castBlock').hidden=true;$('castRow').innerHTML='';$('videoStrip').innerHTML='<div class="tiny-note">Loading videos…</div>';$('recommendRow').innerHTML='';$('tvControls').classList.toggle('hidden',mediaType(item)!=='tv');openOverlay('detailOverlay');const type=mediaType(item);const id=item.id;
+  const ageElement=$('detailAgeRating');if(ageElement){ageElement.hidden=true;ageElement.textContent='';ageRatingOf(item).then(ratings=>{if(requestId!==state.detailRequestId||Number(state.selected?.id)!==Number(item.id)||!ratings.length)return;const cert=ratings[0]?.cert||'';if(cert)rememberKidsCert(item,cert);ageElement.innerHTML=ratings.map(({country,cert})=>`<span class="age-rating-item"><span class="age-rating-country">${escapeHtml(country)}</span>: ${escapeHtml(cert)}</span>`).join('')+(isKidsMode()&&isBlockedCert(cert)?'<span class="kids-blocked">· blocked in Kids profile</span>':'');ageElement.hidden=false})}$('detailOverview').textContent=item.overview||'No synopsis is available for this title.';$('detailGenres').textContent=(item.genres||[]).map(g=>g.name).join(' · ');updateDetailListButton();$('castBlock').hidden=true;$('castRow').innerHTML='';$('videoStrip').innerHTML='<div class="tiny-note">Loading videos…</div>';$('recommendRow').innerHTML='';$('tvControls').classList.toggle('hidden',mediaType(item)!=='tv');openOverlay('detailOverlay');const type=mediaType(item);const id=item.id;
   const tasks=[api(`/${type}/${id}/videos`).catch(()=>({results:[]})),api(`/${type}/${id}/recommendations`).catch(()=>({results:[]})),api(`/${type}/${id}`).catch(()=>item),api(`/${type}/${id}/${type==='tv'?'aggregate_credits':'credits'}`).catch(()=>({cast:[]}))];const [videos,recs,full,credits]=await Promise.all(tasks);if(requestId!==state.detailRequestId||Number(state.selected?.id)!==Number(id))return;if(state.selected?.id===id){state.selected=normalize({...state.selected,...(full||{})},type);setHeroArtwork(state.selected)}state.videos=videos.results||[];state.recommendations=(recs.results||[]).map(x=>normalize(x,type));$('videoStrip').innerHTML=state.videos.length?state.videos.slice(0,12).map(v=>`<button class="video-item" onclick="playTrailer(decodeURIComponent('${safeArg(v.key)}'),decodeURIComponent('${safeArg(v.name||'Trailer')}'))"><span class="video-thumb"><img src="https://img.youtube.com/vi/${encodeURIComponent(v.key)}/mqdefault.jpg" alt="" loading="lazy" onerror="this.style.display='none'"><span class="video-thumb-play">▶</span></span><span class="video-label"><b>${escapeHtml(v.name||'Video')}</b><br><span class="tiny-note">${escapeHtml(v.site||'Video')} · ${escapeHtml(v.type||'Clip')}</span></span></button>`).join(''):'<div class="tiny-note">No videos available from TMDB for this title.</div>';renderRow('recommendRow',state.recommendations.slice(0,10));requestAnimationFrame(updateRecommendationSlider);renderCast(credits,type);if(type==='tv'){const shows=full?.seasons||item.seasons||[];const seasonSelect=$('seasonSelect');seasonSelect.innerHTML=shows.filter(s=>s.season_number!==0).map(s=>`<option value="${s.season_number}">${escapeHtml(s.name||`Season ${s.season_number}`)}</option>`).join('')||'<option value="1">Season 1</option>';const requestedSeason=Number(state.currentSeason)||1;if([...seasonSelect.options].some(option=>Number(option.value)===requestedSeason))seasonSelect.value=String(requestedSeason);state.currentSeason=Number(seasonSelect.value||1);await loadSeasonEpisodes()}}
 async function loadSeasonEpisodes(){
   if(!state.selected||mediaType(state.selected)!=='tv')return;
@@ -2217,7 +2305,13 @@ function buildProviderUrl(item,provider,season=1,episode=1){
 // network, and the health memory knows YOUR network.
 // Season 0 is TMDB's specials season — say "Specials" instead of "Season 0".
 function seasonLabel(n){n=Number(n);return n===0?'Specials':`Season ${n}`}
-function launchPlayer(item,season=1,episode=1){buzz(15);state.selected=normalize(item,mediaType(item));state.currentSeason=season;state.currentEpisode=episode;state.currentProvider=pickLaunchProvider(item,season,episode);const title=titleOf(item);const isTv=mediaType(item)==='tv';$('playerTitle').textContent=title;$('playerSubtitle').textContent=isTv?`${seasonLabel(season)} · Episode ${episode}`:'CineFrame player';$('playerInfoTitle').textContent=title;$('playerInfoMeta').textContent=[yearOf(item),isTv?'Series':'Movie',ratingOf(item)==='NR'?'Not rated':`★ ${ratingOf(item)}`].join('  ·  ');state.playerFailoverTried=[];state.playerGotSignal=false;state.playerFailed=false;updatePlayerEpisodeNav();$('providerSelect').value=state.currentProvider;mountPlayer();populatePlayerSeasons();closeOverlay('detailOverlay');openOverlay('playerOverlay');addToHistory(item,season,episode)}
+async function launchPlayer(item,season=1,episode=1){
+  if(isKidsMode()){
+    toast('Checking this title for the Kids profile…');
+    const allowed=await kidsAllows(item);
+    if(!allowed){toast('Blocked by the Kids profile — this title is rated mature.');return}
+  }
+  buzz(15);state.selected=normalize(item,mediaType(item));state.currentSeason=season;state.currentEpisode=episode;state.currentProvider=pickLaunchProvider(item,season,episode);const title=titleOf(item);const isTv=mediaType(item)==='tv';$('playerTitle').textContent=title;$('playerSubtitle').textContent=isTv?`${seasonLabel(season)} · Episode ${episode}`:'CineFrame player';$('playerInfoTitle').textContent=title;$('playerInfoMeta').textContent=[yearOf(item),isTv?'Series':'Movie',ratingOf(item)==='NR'?'Not rated':`★ ${ratingOf(item)}`].join('  ·  ');state.playerFailoverTried=[];state.playerGotSignal=false;state.playerFailed=false;updatePlayerEpisodeNav();$('providerSelect').value=state.currentProvider;mountPlayer();populatePlayerSeasons();closeOverlay('detailOverlay');openOverlay('playerOverlay');addToHistory(item,season,episode)}
 function updatePlayerEpisodeNav(){const isTv=Boolean(state.selected&&mediaType(state.selected)==='tv');$('playerEpisodeNav').hidden=!isTv;if(isTv){$('playerEpisodeLabel').textContent=`${seasonLabel(state.currentSeason)} · Episode ${state.currentEpisode}`;$('previousEpisodeButton').disabled=state.currentSeason===1&&state.currentEpisode===1;$('nextEpisodeButton').disabled=false;}}
 // Season picker: populated from the show's season list once the player opens
 // for a series; switching remounts at the first episode of that season.
@@ -2821,7 +2915,7 @@ function renderWatchlistPage(){if(state.page!=='watchlist')return;const items=ge
 function goHome(){syncQueryParam(null);state.page='home';$('hero').classList.remove('hidden');$('homeSections').classList.remove('hidden');$('listingPage').classList.add('hidden');setNavActive('home');window.scrollTo({top:0,behavior:'smooth'})}
 function setNavActive(page){const desktopPage=page==='movie'?'movies':page==='tv'||page==='anime'?'tv':page;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===desktopPage));document.querySelectorAll('.mobile-nav button').forEach((b,i)=>b.classList.toggle('active',page==='home'?i===0:page==='movie'?i===1:page==='tv'||page==='anime'?i===2:page==='list'?i===3:false))}
 async function showCategory(type){state.page='category';state.categoryType=type;state.categoryPage=1;state.searchType=type;$('hero').classList.add('hidden');$('homeSections').classList.add('hidden');$('listingPage').classList.remove('hidden');$('filterbar').classList.remove('hidden');$('loadMore').classList.remove('hidden');$('listingTitle').textContent=type==='movie'?'Explore movies':type==='tv'?'Explore series':type==='anime'?'Explore anime':'Explore everything';document.querySelectorAll('#filterbar .pill').forEach(b=>b.classList.toggle('active',b.dataset.filter===type||b.dataset.filter==='all'&&type==='all'));setNavActive(type);await populateGenreFilter(type);await fetchCategory(true);window.scrollTo(0,0)}
-async function fetchCategory(reset){const requestId=++state.categoryRequestId;state.listingBusy=true;const btn=$('loadMore');if(btn){btn.disabled=true;btn.textContent='Loading…'}try{const selectedSort=$('sortFilter')?.value||'popularity.desc';const params={sort_by:selectedSort,page:state.categoryPage};const genre=$('genreFilter')?.value;if(genre)params.with_genres=genre;const year=$('yearFilter')?.value;const minRating=$('ratingFilter')?.value;const dateField=state.categoryType==='tv'||state.categoryType==='anime'?'first_air_date':'primary_release_date';if(minRating){params['vote_average.gte']=minRating;params['vote_count.gte']=Math.max(50,Number(params['vote_count.gte'])||0)}if(year){params[dateField+'.gte']=year+'-01-01';params[dateField+'.lte']=year+'-12-31'}if(selectedSort==='vote_average.desc')params['vote_count.gte']=Math.max(Number(params['vote_count.gte'])||0,100);if(selectedSort==='primary_release_date.desc'){params.sort_by=dateField+'.desc';if(!year)params[dateField+'.lte']=new Date().toISOString().slice(0,10);}let data,items;if(state.categoryType==='all'){data=await api('/trending/all/week',{page:state.categoryPage});items=(data.results||[]).filter(x=>['movie','tv'].includes(x.media_type)).map(x=>normalize(x,x.media_type));}else if(state.categoryType==='anime'){const animeGenres=params.with_genres?`16,${params.with_genres}`:'16';data=await api('/discover/tv',{...params,with_genres:animeGenres,with_original_language:'ja'});items=(data.results||[]).map(x=>normalize(x,'tv'));if(!items.length){data=await api('/discover/tv',{...params,with_genres:animeGenres});items=(data.results||[]).map(x=>normalize(x,'tv'));}}else{const path=state.categoryType==='tv'?'/discover/tv':'/discover/movie';data=await api(path,params);items=(data.results||[]).map(x=>normalize(x,state.categoryType));if(state.categoryType==='tv')items=items.filter(x=>!(x.genre_ids||[]).includes(16));}if(requestId!==state.categoryRequestId)return;state.categoryTotalPages=data.total_pages||1;if(reset)state.categoryItems=items;else state.categoryItems=[...(state.categoryItems||[]),...items];renderGridWithFilter();if(btn)btn.hidden=state.categoryPage>=state.categoryTotalPages;return true}catch(e){if(requestId===state.categoryRequestId)$('listingGrid').innerHTML=`<div class="error-box" style="grid-column:1/-1">${escapeHtml(e.message)}<p><button class="quiet" onclick="fetchCategory(true)">Retry</button></p></div>`;return requestId===state.categoryRequestId?false:undefined}finally{if(requestId===state.categoryRequestId){state.listingBusy=false;if(btn){btn.disabled=false;if(!btn.hidden)btn.textContent='Load more'}}}}
+async function fetchCategory(reset){const requestId=++state.categoryRequestId;state.listingBusy=true;const btn=$('loadMore');if(btn){btn.disabled=true;btn.textContent='Loading…'}try{const selectedSort=$('sortFilter')?.value||'popularity.desc';const params={sort_by:selectedSort,page:state.categoryPage};const genre=$('genreFilter')?.value;if(genre)params.with_genres=genre;const year=$('yearFilter')?.value;const minRating=$('ratingFilter')?.value;const dateField=state.categoryType==='tv'||state.categoryType==='anime'?'first_air_date':'primary_release_date';if(minRating){params['vote_average.gte']=minRating;params['vote_count.gte']=Math.max(50,Number(params['vote_count.gte'])||0)}if(year){params[dateField+'.gte']=year+'-01-01';params[dateField+'.lte']=year+'-12-31'}if(selectedSort==='vote_average.desc')params['vote_count.gte']=Math.max(Number(params['vote_count.gte'])||0,100);if(selectedSort==='primary_release_date.desc'){params.sort_by=dateField+'.desc';if(!year)params[dateField+'.lte']=new Date().toISOString().slice(0,10);}let data,items;if(state.categoryType==='all'){data=await api('/trending/all/week',{page:state.categoryPage});items=(data.results||[]).filter(x=>['movie','tv'].includes(x.media_type)).map(x=>normalize(x,x.media_type));}else if(state.categoryType==='anime'){const animeGenres=params.with_genres?`16,${params.with_genres}`:'16';data=await api('/discover/tv',{...params,with_genres:animeGenres,with_original_language:'ja'});items=(data.results||[]).map(x=>normalize(x,'tv'));if(!items.length){data=await api('/discover/tv',{...params,with_genres:animeGenres});items=(data.results||[]).map(x=>normalize(x,'tv'));}}else{const path=state.categoryType==='tv'?'/discover/tv':'/discover/movie';const kidsFilters=isKidsMode()?{certification_country:'US','certification.lte':state.categoryType==='tv'?'TV-PG':'PG-13'}:null;if(kidsFilters){try{data=await api(path,{...params,...kidsFilters})}catch(_){}}if(kidsFilters&&!(data?.results||[]).length){try{data=await api(path,params)}catch(_){}}else if(!kidsFilters){data=await api(path,params)}items=(data?.results||[]).map(x=>normalize(x,state.categoryType));if(state.categoryType==='tv')items=items.filter(x=>!(x.genre_ids||[]).includes(16));}if(requestId!==state.categoryRequestId)return;state.categoryTotalPages=data.total_pages||1;if(reset)state.categoryItems=items;else state.categoryItems=[...(state.categoryItems||[]),...items];renderGridWithFilter();if(btn)btn.hidden=state.categoryPage>=state.categoryTotalPages;return true}catch(e){if(requestId===state.categoryRequestId)$('listingGrid').innerHTML=`<div class="error-box" style="grid-column:1/-1">${escapeHtml(e.message)}<p><button class="quiet" onclick="fetchCategory(true)">Retry</button></p></div>`;return requestId===state.categoryRequestId?false:undefined}finally{if(requestId===state.categoryRequestId){state.listingBusy=false;if(btn){btn.disabled=false;if(!btn.hidden)btn.textContent='Load more'}}}}
 function applyListingControls(){if(state.page==='search'){renderSearchResults();return}state.categoryPage=1;fetchCategory(true)}
 function renderGridWithFilter(){const f=state.searchType;let items=state.categoryItems||[];items=(f==='all'||f==='anime')?items:items.filter(x=>mediaType(x)===f);const genre=$('genreFilter')?.value;if(genre)items=items.filter(x=>(x.genre_ids||[]).includes(Number(genre)));const year=$('yearFilter')?.value;if(year)items=items.filter(x=>String(mediaType(x)==='tv'?x.first_air_date:x.release_date||x.first_air_date||'').slice(0,4)===year);const minRating=Number($('ratingFilter')?.value||0);if(minRating)items=items.filter(x=>Number(x.vote_average||0)>=minRating);const sort=$('sortFilter')?.value;if(sort==='title.asc')items=[...items].sort((a,b)=>titleOf(a).localeCompare(titleOf(b)));else if(sort==='vote_average.desc')items=[...items].filter(x=>Number(x.vote_count||0)>=10).sort((a,b)=>(b.vote_average||0)-(a.vote_average||0));else if(sort==='primary_release_date.desc')items=[...items].filter(x=>{const d=mediaType(x)==='tv'?x.first_air_date:x.release_date||x.first_air_date;return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<=new Date().toISOString().slice(0,10)}).sort((a,b)=>{const da=mediaType(a)==='tv'?a.first_air_date:a.release_date||a.first_air_date;const db=mediaType(b)==='tv'?b.first_air_date:b.release_date||b.first_air_date;return db.localeCompare(da)});$('listingCount').textContent=`${items.length} ${items.length===1?'title':'titles'} shown`; $('listingGrid').innerHTML=items.length?items.map(cardMarkup).join(''):'<div class="empty" style="grid-column:1/-1">No titles match these filters.</div>'}
 async function loadMoreResults(){if(state.listingBusy)return;if(state.page==='search'){if(state.searchPage>=state.searchTotalPages)return;state.searchPage++;const ok=await runSearch(false);if(ok===false)state.searchPage--}else{if(state.categoryPage>=state.categoryTotalPages)return;state.categoryPage++;const ok=await fetchCategory(false);if(ok===false)state.categoryPage--}}

@@ -49,7 +49,7 @@ test('rejects unknown, malformed, and traversal paths', () => {
 });
 
 test('allows only query parameters required by CineFrame', () => {
-  for (const key of ['language', 'region', 'page', 'query', 'include_adult', 'sort_by', 'with_genres', 'with_original_language', 'vote_count.gte', 'vote_average.gte', 'primary_release_date.gte', 'primary_release_date.lte', 'first_air_date.gte', 'first_air_date.lte']) {
+  for (const key of ['language', 'region', 'page', 'query', 'include_adult', 'sort_by', 'with_genres', 'with_original_language', 'vote_count.gte', 'vote_average.gte', 'primary_release_date.gte', 'primary_release_date.lte', 'first_air_date.gte', 'first_air_date.lte', 'certification', 'certification_country', 'certification.lte']) {
     assert.equal(isAllowedTmdbQueryKey(key), true, key);
   }
   for (const key of ['api_key', 'path', 'append_to_response', 'session_id', 'unknown']) {
