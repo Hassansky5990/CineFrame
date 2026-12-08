@@ -21,7 +21,11 @@ test('allows the TMDB endpoints used by CineFrame', () => {
     'tv/1399/content_ratings',
     'tv/1399/season/1',
     'tv/1399/videos',
-    'tv/1399/recommendations'
+    'tv/1399/recommendations',
+    'tv/1399/aggregate_credits',
+    'movie/550/credits',
+    'person/63',
+    'person/63/combined_credits'
   ];
   for (const path of allowed) assert.equal(isAllowedTmdbPath(path), true, path);
 });
@@ -45,7 +49,7 @@ test('rejects unknown, malformed, and traversal paths', () => {
 });
 
 test('allows only query parameters required by CineFrame', () => {
-  for (const key of ['language', 'region', 'page', 'query', 'include_adult', 'sort_by', 'with_genres', 'with_original_language', 'vote_count.gte', 'primary_release_date.lte', 'first_air_date.lte']) {
+  for (const key of ['language', 'region', 'page', 'query', 'include_adult', 'sort_by', 'with_genres', 'with_original_language', 'vote_count.gte', 'vote_average.gte', 'primary_release_date.gte', 'primary_release_date.lte', 'first_air_date.gte', 'first_air_date.lte']) {
     assert.equal(isAllowedTmdbQueryKey(key), true, key);
   }
   for (const key of ['api_key', 'path', 'append_to_response', 'session_id', 'unknown']) {
