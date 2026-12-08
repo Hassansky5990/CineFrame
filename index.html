@@ -1252,7 +1252,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
     <p class="auth-footnote">Your account is managed securely by Supabase. Never share your password or verification links.</p>
   </section>
 </div>
-<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.13.1</span></footer>
+<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.13.2</span></footer>
 <div class="install-nudge" id="installNudge" hidden role="region" aria-label="Install CineFrame"><span class="install-text">Install CineFrame — full-screen app, works offline</span><button class="install-go" id="installGo" type="button">Install</button><button class="install-close" id="installClose" type="button" aria-label="Dismiss">×</button></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -1261,7 +1261,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
 const API_BASE = '/api/tmdb-proxy';
 const IMG = 'https://image.tmdb.org/t/p/';
 const VIDRIFT_BASE = 'https://embed.vidrift.net/embed';
-const APP_VERSION = '1.13.1';
+const APP_VERSION = '1.13.2';
 // Provider lineup — bench-verified in TWO network regimes (healthy morning round
 // and a degraded round where several servers failed outright, i.e. garbage-wifi
 // conditions). Composite score = route success + speed + stability (jitter) +
@@ -1746,6 +1746,7 @@ function addProfile(){
 function deleteProfile(id){
   const profiles=getProfiles(),p=profiles.find(x=>x.id===id);
   if(!p)return;
+  if(p.kids&&p.pinHash&&!askPin(p)){toast('PIN required to delete this Kids profile — clear this site\'s data in the browser if the PIN is lost');return}
   if(!confirm(`Delete the "${p.name}" profile? Its watchlist and history on this device will be erased.`))return;
   ['cineframe_watchlist','cineframe_history','cineframe_watched_eps'].forEach(k=>{try{localStorage.removeItem(k+'__'+id)}catch(_){}});
   safeStore.set('cineframe_profiles',profiles.filter(x=>x.id!==id));
