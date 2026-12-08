@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="cf-shell" content="cf-shell-v30">
+<meta name="cf-shell" content="cf-shell-v31">
 <meta name="description" content="Discover movies, series and anime on CineFrame. Explore ratings, trailers, recommendations and your personal watchlist.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23e50914%22/%3E%3Cpath d=%22M22 14v36l29-18z%22 fill=%22white%22/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1268,7 +1268,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
     <p class="auth-footnote">Your account is managed securely by Supabase. Never share your password or verification links.</p>
   </section>
 </div>
-<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.15.3</span></footer>
+<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.15.4</span></footer>
 <div class="install-nudge" id="installNudge" hidden role="region" aria-label="Install CineFrame"><span class="install-text">Install CineFrame — full-screen app, works offline</span><button class="install-go" id="installGo" type="button">Install</button><button class="install-close" id="installClose" type="button" aria-label="Dismiss">×</button></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -1277,7 +1277,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
 const API_BASE = '/api/tmdb-proxy';
 const IMG = 'https://image.tmdb.org/t/p/';
 const VIDRIFT_BASE = 'https://embed.vidrift.net/embed';
-const APP_VERSION = '1.15.3';
+const APP_VERSION = '1.15.4';
 // Provider lineup — bench-verified in TWO network regimes (healthy morning round
 // and a degraded round where several servers failed outright, i.e. garbage-wifi
 // conditions). Composite score = route success + speed + stability (jitter) +
@@ -1815,6 +1815,7 @@ function toggleDataSaver(){const on=!isDataSaver();safeStore.set('cineframe_data
 function checkWhatsNew(){try{const seen=safeStore.get('cineframe_seen_version','');safeStore.set('cineframe_seen_version',APP_VERSION);if(seen&&seen!==APP_VERSION)setTimeout(()=>toast(`Updated to v${APP_VERSION} — equal player console for every server`),2600)}catch{}}
 function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
 let suppressPopBack=false;
+let closingFromPop=false;
 // Connectivity guard: shows the offline banner, and when the connection
 // returns it celebrates + auto-reloads home shelves if TMDB never loaded.
 function initNetworkGuard(){
@@ -1824,7 +1825,7 @@ function initNetworkGuard(){
   window.addEventListener('offline',()=>sync(false));
   sync(true);
   // Android back gesture closes the topmost overlay instead of leaving the app.
-  window.addEventListener('popstate',()=>{if(suppressPopBack){suppressPopBack=false;return}const stack=[...document.querySelectorAll('.overlay.open')];const top=stack.sort((a,b)=>(Number(getComputedStyle(a).zIndex)||80)-(Number(getComputedStyle(b).zIndex)||80)).at(-1);if(top)closeOverlay(top.id)});
+  window.addEventListener('popstate',()=>{if(suppressPopBack){suppressPopBack=false;return}const stack=[...document.querySelectorAll('.overlay.open')];const top=stack.sort((a,b)=>(Number(getComputedStyle(a).zIndex)||80)-(Number(getComputedStyle(b).zIndex)||80)).at(-1);if(top){closingFromPop=true;try{closeOverlay(top.id)}finally{closingFromPop=false}}});
 }
 function setLoadingRow(id,count=7){$(id).innerHTML=Array.from({length:count},()=>'<div class="movie-card"><div class="poster skeleton"></div><div class="card-copy"><div class="skeleton" style="height:13px;border-radius:4px"></div><div class="skeleton" style="height:10px;width:55%;margin-top:8px;border-radius:4px"></div></div></div>').join('')}
 function cardMarkup(item,priority=false){const id=Number(item.id);const type=mediaType(item);state.itemCache[`${type}:${id}`]=normalize(item,type);const inList=isInWatchlist({id,media_type:type});const ds=isDataSaver();const progressSeconds=Math.max(0,Number(item.progressSeconds)||0),durationSeconds=Math.max(0,Number(item.durationSeconds)||0);const progress=durationSeconds>0&&progressSeconds>0?Math.min(100,progressSeconds/durationSeconds*100):0;const subline=type==='tv'&&Number(item.season)>0&&Number(item.episode)>0?`S${Number(item.season)} · E${Number(item.episode)}`:null;return `<article class="movie-card${kidsBlocksItem(item)?' kids-hidden':''}" data-card-id="${id}" data-card-type="${type}"><button class="card-open" type="button" aria-label="Details for ${escapeHtml(titleOf(item))}" onclick="openDetailsById('${type}',${id})"><img class="poster" src="${posterOf(item,ds?'w185':'w342')}" onload="this.classList.add(\'is-loaded\')" srcset="${item?.poster_path&&!ds?`${IMG}w342${item.poster_path} 342w, ${IMG}w500${item.poster_path} 500w, ${IMG}w780${item.poster_path} 780w`:''}" sizes="${ds?'154px':'(max-width:760px) 44vw, 252px'}" alt="" loading="${priority?'eager':'lazy'}" decoding="async" fetchpriority="${priority?'high':'low'}" onerror="imageFallback(this)"><div class="card-copy"><div class="card-title">${escapeHtml(titleOf(item))}</div><div class="card-meta"><span>${subline||yearOf(item)}</span><span class="score">${subline?'Continue episode':`★ ${ratingOf(item)}`}</span></div>${progress>0?`<div class="card-progress" role="img" aria-label="Watched ${Math.round(progress)} percent"><span style="width:${progress.toFixed(2)}%"></span></div>`:''}</div></button><button class="card-watch" onclick="toggleWatchlist(${id},'${type}',this)" aria-label="${inList?'Remove from':'Add to'} My List">${inList?'✓':'＋'}</button></article>`}
@@ -2070,7 +2071,12 @@ function restoreOverlayFocus(){
   state.lastFocusedElement=null;
   if(previous&&previous.isConnected&&document.activeElement!==previous){try{previous.focus({preventScroll:true})}catch{}}
 }
-function closeOverlay(id){restoreOverlayFocus();const el=$(id);if(!el)return;el.classList.remove('open');if(!document.querySelector('.overlay.open'))document.body.classList.remove('locked');if(id==='detailOverlay'){state.detailHistory=[];updateDetailBackButton()}if(id==='exploreOverlay'){el.style.zIndex=''}if(id==='playerOverlay'){const current=Math.max(0,Number($('cineSeek').value)||0),duration=Math.max(0,Number($('cineSeek').max)||0);if(current>0&&duration>0)recordPlayerProgress(current,duration,true);clearTimeout(playerLoadTimer);playerLoadTimer=null;playerLoadAttempt++;clearTimeout(playerHintTimer);playerHintTimer=null;state.playerFailoverTried=[];state.playerGotSignal=false;const frame=$('playerFrame');if(frame){frame.querySelectorAll('iframe,video,audio').forEach(media=>{try{media.pause?.()}catch{};if(media.tagName==='IFRAME')media.src='about:blank'});frame.innerHTML=''}$('playerLoading')?.classList.add('hidden');dismissUpNext();if(!suppressPopBack&&history.state&&history.state.cfOverlay===id){suppressPopBack=true;try{history.back()}catch(e){}}}}
+function closeOverlay(id){restoreOverlayFocus();const el=$(id);if(!el)return;el.classList.remove('open');if(!document.querySelector('.overlay.open'))document.body.classList.remove('locked');if(id==='detailOverlay'){state.detailHistory=[];updateDetailBackButton()}if(id==='exploreOverlay'){el.style.zIndex=''}if(id==='playerOverlay'){const current=Math.max(0,Number($('cineSeek').value)||0),duration=Math.max(0,Number($('cineSeek').max)||0);if(current>0&&duration>0)recordPlayerProgress(current,duration,true);clearTimeout(playerLoadTimer);playerLoadTimer=null;playerLoadAttempt++;clearTimeout(playerHintTimer);playerHintTimer=null;state.playerFailoverTried=[];state.playerGotSignal=false;const frame=$('playerFrame');if(frame){frame.querySelectorAll('iframe,video,audio').forEach(media=>{try{media.pause?.()}catch{};if(media.tagName==='IFRAME')media.src='about:blank'});frame.innerHTML=''}$('playerLoading')?.classList.add('hidden');dismissUpNext()}
+  // Keep history in sync: when an overlay is closed by the user (not by a
+  // back gesture), pop the entry it pushed so the next back press goes where
+  // the visitor expects instead of doing nothing.
+  if(!closingFromPop&&!suppressPopBack&&history.state&&history.state.cfOverlay===id){suppressPopBack=true;try{history.back()}catch(e){}}
+}
 async function openDetailsById(type,id){
   const intent=++state.detailRequestId;
   const detailIsOpen=$('detailOverlay')?.classList.contains('open');
