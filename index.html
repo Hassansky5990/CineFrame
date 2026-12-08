@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="cf-shell" content="cf-shell-v28">
+<meta name="cf-shell" content="cf-shell-v29">
 <meta name="description" content="Discover movies, series and anime on CineFrame. Explore ratings, trailers, recommendations and your personal watchlist.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23e50914%22/%3E%3Cpath d=%22M22 14v36l29-18z%22 fill=%22white%22/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
@@ -397,7 +397,7 @@ body.zen .zen-toggle{background:#ffd60a;border-color:#ffd60a;color:#111}
 body.zen .topbar,body.zen .mobile-nav,body.zen .hero,body.zen .section-heading,body.zen .filterbar,body.zen .app-foot,body.zen .back-top,body.zen .install-nudge,body.zen .net-banner{display:none!important}
 body.zen #app{padding-top:14px}
 body.zen .home-shelf,body.zen .section{margin-top:8px}
-@media(max-width:760px),((max-width:1024px) and (pointer:coarse)){.zen-toggle{left:max(14px,env(safe-area-inset-left));bottom:100px}}
+@media(max-width:760px),((max-width:1024px) and (pointer:coarse)){.zen-toggle{display:none}}
 /* back to top */
 .back-top{position:fixed;z-index:60;right:22px;bottom:28px;width:48px;height:48px;border-radius:50%;border:1px solid #ffffff26;background:#1c1c1eb3;backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 12px 30px #000c;opacity:0;transform:translateY(16px) scale(.8);pointer-events:none;transition:opacity .3s,transform .3s var(--ease),background .2s}
 .back-top.show{opacity:1;transform:none;pointer-events:auto}
@@ -1024,9 +1024,9 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
    genre chips get their own full-width line, count sits beside the heading */
 @media(max-width:760px),((max-width:1024px) and (pointer:coarse)){
   .filterbar{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin:16px 0 24px}
-  .pill-row{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
+  .pill-row{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0}.pill-row::-webkit-scrollbar{display:none}
   .pill-row .pill{flex:none;width:auto;white-space:nowrap}
-  .genre-chips{flex:none;flex-wrap:wrap;overflow:visible;scrollbar-width:none;min-width:0}
+  .genre-chips{flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0;padding-bottom:4px}
   .genre-chips::-webkit-scrollbar{display:none}
   .gchip{min-height:36px}
   .search-page .section-heading{grid-template-columns:minmax(0,1fr) auto;gap:10px}
@@ -1040,6 +1040,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
   #listingPage .results-grid{width:100%;max-width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   #listingPage .results-grid>.movie-card{width:100%;max-width:100%;min-width:0}
   #listingPage .results-grid>.movie-card .poster{width:100%;max-width:100%}
+  #listingPage.search-page{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 }
 /* fullscreen + cinema fallback */
 .player-modal.cinema-mode{width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0}
@@ -1267,7 +1268,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
     <p class="auth-footnote">Your account is managed securely by Supabase. Never share your password or verification links.</p>
   </section>
 </div>
-<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.15.1</span></footer>
+<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.15.2</span></footer>
 <div class="install-nudge" id="installNudge" hidden role="region" aria-label="Install CineFrame"><span class="install-text">Install CineFrame — full-screen app, works offline</span><button class="install-go" id="installGo" type="button">Install</button><button class="install-close" id="installClose" type="button" aria-label="Dismiss">×</button></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -1276,7 +1277,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
 const API_BASE = '/api/tmdb-proxy';
 const IMG = 'https://image.tmdb.org/t/p/';
 const VIDRIFT_BASE = 'https://embed.vidrift.net/embed';
-const APP_VERSION = '1.15.1';
+const APP_VERSION = '1.15.2';
 // Provider lineup — bench-verified in TWO network regimes (healthy morning round
 // and a degraded round where several servers failed outright, i.e. garbage-wifi
 // conditions). Composite score = route success + speed + stability (jitter) +
