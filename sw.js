@@ -5,7 +5,7 @@
      from cache and refreshed in the background for the next visit.
    - TMDB, provider embeds, Supabase and every cross-origin request are
      never intercepted. Non-navigation requests pass through untouched. */
-const CACHE = 'cineframe-shell-v23';
+const CACHE = 'cineframe-shell-v24';
 const IMAGES = 'cineframe-images-v1';
 
 
@@ -62,9 +62,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
 
-  // Posters and backdrops come from one immutable origin. Cache-first with
-  // a hard cap so shelves are instant on repeat visits and poor networks.
-  if (request.method === 'GET' && new URL(request.url).origin === 'https://image.tmdb.org') {
+  // Posters, backdrops and trailer thumbnails come from immutable product
+  // origins. Cache-first with a hard cap so shelves are instant on repeat
+  // visits and poor networks.
+  const imageOrigin = new URL(request.url).origin;
+  if (request.method === 'GET' && (imageOrigin === 'https://image.tmdb.org' || imageOrigin === 'https://img.youtube.com')) {
     event.respondWith((async () => {
       const cache = await caches.open(IMAGES);
       const cached = await cache.match(request);
@@ -74,8 +76,8 @@ self.addEventListener('fetch', (event) => {
         if (fresh && fresh.ok) {
           cache.put(request, fresh.clone()).catch(() => {});
           const keys = await cache.keys();
-          if (keys.length > 140) {
-            keys.slice(0, keys.length - 140).forEach((key) => cache.delete(key).catch(() => {}));
+          if (keys.length > 200) {
+            keys.slice(0, keys.length - 200).forEach((key) => cache.delete(key).catch(() => {}));
           }
         }
         return fresh;
