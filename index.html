@@ -1121,12 +1121,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
         <strong id="playerTitle">Choose a title</strong>
         <span class="player-topline" id="playerInfoMeta"></span>
       </div>
-      <select id="providerSelect" aria-label="Player provider" onchange="switchProvider()">
-        <option value="vidzee">VidZee</option>
-        <option value="2embedskin">2Embed.skin</option>
-        <option value="vidlink">VidLink</option>
-        <option value="vidsrcsu">VidSrc.su</option>
-      </select>
+      <select id="providerSelect" aria-label="Player provider" onchange="switchProvider()"></select>
       <button class="close" style="position:static;float:none;margin:0;flex:none" onclick="closePlayer()" aria-label="Close player">×</button>
     </div>
     <div class="player-frame" id="playerFrame"><div class="player-empty"><span class="player-empty-icon" aria-hidden="true">▶</span>Choose a title to start playback</div></div>
@@ -1224,7 +1219,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
     <p class="auth-footnote">Your account is managed securely by Supabase. Never share your password or verification links.</p>
   </section>
 </div>
-<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.10.0</span></footer>
+<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.11.0</span></footer>
 <div class="install-nudge" id="installNudge" hidden role="region" aria-label="Install CineFrame"><span class="install-text">Install CineFrame — full-screen app, works offline</span><button class="install-go" id="installGo" type="button">Install</button><button class="install-close" id="installClose" type="button" aria-label="Dismiss">×</button></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -1233,7 +1228,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
 const API_BASE = '/api/tmdb-proxy';
 const IMG = 'https://image.tmdb.org/t/p/';
 const VIDRIFT_BASE = 'https://embed.vidrift.net/embed';
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.11.0';
 // Provider lineup — bench-verified in TWO network regimes (healthy morning round
 // and a degraded round where several servers failed outright, i.e. garbage-wifi
 // conditions). Composite score = route success + speed + stability (jitter) +
@@ -1281,8 +1276,11 @@ const APP_VERSION = '1.10.0';
 // Implementation of the bench: launch uses the health-ranked best provider,
 // the failover ladder + dropdown follow the bench order, and every mount
 // preconnects the provider origin in no-cors mode so the iframe reuses it.
-const PROVIDER_LABELS={vidzee:'VidZee',vidlink:'VidLink','2embedskin':'2Embed.skin','2embedcc':'2Embed.cc',vixsrc:'VixSrc',vidnest:'VidNest',vidrift:'VidRift',vidfast:'VidFast',vidsrcto:'VidSrc',vidsrcsu:'VidSrc.su',multiembed:'MultiEmbed'};
-const PROVIDER_ORDER=['vidzee','2embedskin','vidlink','vidsrcsu'];
+const PROVIDER_LABELS={vidzee:'VidZee',vidlink:'VidLink','2embedskin':'2Embed.skin','2embedcc':'2Embed.cc',vixsrc:'VixSrc',vidnest:'VidNest',vidrift:'VidRift',vidfast:'VidFast',vidsrcto:'VidSrc',vidsrcsu:'VidSrc.su',multiembed:'MultiEmbed',embedheaven:'EmbedHeaven'};
+// Every provider with a working URL builder is in the ladder. Watchdog
+// health (provider-status.json) and per-device results reorder it at
+// launch; dead servers sink to the bottom instead of being hardcoded out.
+const PROVIDER_ORDER=['vidzee','vixsrc','vidlink','vidnest','vidsrcto','vidsrcsu','vidfast','embedheaven','2embedcc','vidrift','2embedskin','multiembed'];
 function getProviderStats(){return safeStore.get('cineframe_provider_stats',{})}
 function noteProviderResult(provider,ok){
   const stats=getProviderStats();
@@ -1294,13 +1292,28 @@ function noteProviderResult(provider,ok){
 }
 function rankedProviders(){
   const stats=getProviderStats();
+  const wd=p=>providerStatusCache?.[p];
+  const wdLat=p=>{const v=Number(wd(p)?.latency_ms);return Number.isFinite(v)&&v>0?v:99999};
   return PROVIDER_ORDER.slice().sort((a,b)=>{
-    // Watchdog penalty: provider-status.json (daily GitHub Action probe) can
-    // mark a provider dead server-side; skip it even for first-time visitors.
-    const wa=providerStatusCache?.[a]?.ok===false?1000:0, wb=providerStatusCache?.[b]?.ok===false?1000:0;
+    // Watchdog verdict first: a provider the daily probe reports dead sinks
+    // to the bottom for everyone, including first-time visitors.
+    const wa=wd(a)?.ok===false?1000:0, wb=wd(b)?.ok===false?1000:0;
     if(wa!==wb)return wa-wb;
+    // Then the watchdog's measured latency (datacenter view, refreshed daily).
+    const la=wdLat(a),lb=wdLat(b);
+    if(la!==lb)return la-lb;
+    // Then this device's real failures, then the bench baseline.
     return (stats[a]?.consecBad||0)-(stats[b]?.consecBad||0)||PROVIDER_ORDER.indexOf(a)-PROVIDER_ORDER.indexOf(b);
   });
+}
+function renderProviderOptions(){
+  const sel=$('providerSelect');if(!sel)return;
+  const current=sel.value||state.currentProvider;
+  sel.innerHTML=rankedProviders().map(p=>{
+    const dead=providerStatusCache?.[p]?.ok===false;
+    return `<option value="${p}">${escapeHtml(providerLabel(p))}${dead?' · down':''}</option>`;
+  }).join('');
+  if([...sel.options].some(o=>o.value===current))sel.value=current;
 }
 // --- Watchdog feed: provider-status.json from the daily provider-watchdog ---
 // --- GitHub Action. Same-origin first, raw.githubusercontent as fallback. ---
@@ -1308,6 +1321,7 @@ function rankedProviders(){
 // --- healthy providers. ---
 let providerStatusCache=null;
 function loadProviderStatus(){
+  renderProviderOptions();
   const fresh=data=>{try{return Boolean(data&&data.generated&&(Date.now()-new Date(data.generated).getTime())<36*60*60*1000)}catch{return false}};
   (async()=>{
     const urls=['/provider-status.json','https://raw.githubusercontent.com/Hassansky5990/CineFrame/main/provider-status.json'];
@@ -1316,7 +1330,7 @@ function loadProviderStatus(){
         const r=await fetch(u,{cache:'no-store'});
         if(!r.ok)continue;
         const data=await r.json();
-        if(fresh(data)){providerStatusCache=data.providers||null;return}
+        if(fresh(data)){providerStatusCache=data.providers||null;renderProviderOptions();return}
       }catch(e){}
     }
   })();
@@ -2050,6 +2064,18 @@ function playSelected(){if(!state.selected)return;launchPlayer(state.selected,st
 function playTrailerSelected(){const trailer=state.videos.find(v=>v.site==='YouTube'&&v.type==='Trailer')||state.videos.find(v=>v.site==='YouTube');if(trailer)playTrailer(trailer.key,trailer.name||'Trailer');else toast('No YouTube trailer was found for this title.')}
 function buildProviderUrl(item,provider,season=1,episode=1){
   const type=mediaType(item),id=Number(item.id);
+  if(provider==='embedheaven'){
+    // Verified contract: player.embedheaven.st /movie/{tmdb_id} and
+    // /tv/{tmdb_id}/{season}/{episode}. TMDB ids, no API key, iframe-safe.
+    const url=new URL(type==='tv'
+      ?'https://player.embedheaven.st/tv/'+id+'/'+Math.max(1,Number(season)||1)+'/'+Math.max(1,Number(episode)||1)
+      :'https://player.embedheaven.st/movie/'+id);
+    url.searchParams.set('autoplay','1');
+    url.searchParams.set('color','E50914');
+    url.searchParams.set('showServersTab','0');
+    if(type==='tv')url.searchParams.set('nextEpisode','1');
+    return url.toString();
+  }
   if(provider==='vidlink'){
     // VidLink's documented embed contract uses TMDB IDs for movies and TV episodes,
     // with optional `startAt` (seconds) for cross-device resume.
@@ -2243,6 +2269,9 @@ function failoverToNextServer(failedProvider){
   noteProviderResult(failedProvider,false);
   state.playerFailoverTried=state.playerFailoverTried||[];
   if(!state.playerFailoverTried.includes(failedProvider))state.playerFailoverTried.push(failedProvider);
+  // Cap the auto-ladder: five dead servers is enough evidence that this
+  // network is blocking embeds — cycling all twelve would just stall longer.
+  if(state.playerFailoverTried.length>=5){showAllServersDown();return}
   const next=untriedProviders()[0];
   if(!next){showAllServersDown();return}
   toast(`${providerLabel(failedProvider)} is not responding — trying ${providerLabel(next)}`);
@@ -2254,6 +2283,7 @@ function tryNextServer(){
   noteProviderResult(failed,false);
   state.playerFailoverTried=state.playerFailoverTried||[];
   if(!state.playerFailoverTried.includes(failed))state.playerFailoverTried.push(failed);
+  if(state.playerFailoverTried.length>=5){showAllServersDown();return}
   const next=untriedProviders().find(p=>p!==failed);
   if(!next){showAllServersDown();return}
   toast(`Switched from ${providerLabel(failed)} to ${providerLabel(next)}`);
@@ -2264,8 +2294,8 @@ function showAllServersDown(){
   clearTimeout(playerHintTimer);playerHintTimer=null;
   $('playerLoading')?.classList.add('hidden');
   $('playerStatusDot').classList.remove('ready');
-  const buttons=PROVIDER_ORDER.map(p=>`<button type="button" onclick="switchToProvider('${p}')">Retry ${escapeHtml(providerLabel(p))}</button>`).join('');
-  $('playerFrame').innerHTML=`<div class="player-error"><strong>All servers are unreachable from your connection</strong><span class="tiny-note">Every server was tried without a response. The embed servers are usually up — when ALL of them fail like this, something on this network or browser is blocking their domains (carrier DNS/filtering, or browser shields like Brave). Try different Wi-Fi or mobile data, another DNS, or lower your browser's shields for this site — then Retry. Retrying often helps.</span><div class="row">${buttons}</div><div class="row"><button type="button" onclick="openNetDiag()">Network diagnostics</button><button type="button" onclick="openExternalPlayer()">Open provider in new tab ↗</button></div></div>`;
+  const buttons=rankedProviders().slice(0,6).map(p=>`<button type="button" onclick="switchToProvider('${p}')">Retry ${escapeHtml(providerLabel(p))}</button>`).join('');
+  $('playerFrame').innerHTML=`<div class="player-error"><strong>All servers are unreachable from your connection</strong><span class="tiny-note">Several servers were tried without a response. The embed servers are usually up — when ALL of them fail like this, something on this network or browser is blocking their domains (carrier DNS/filtering, or browser shields like Brave). Try different Wi-Fi or mobile data, another DNS, or lower your browser's shields for this site — then Retry. Retrying often helps.</span><div class="row">${buttons}</div><div class="row"><button type="button" onclick="openNetDiag()">Network diagnostics</button><button type="button" onclick="openExternalPlayer()">Open provider in new tab ↗</button></div></div>`;
   $('playerStatusText').textContent='All servers are currently unreachable';
 }
 // ---- Network diagnostics: probe ALL providers from the visitor's browser ----
@@ -2274,14 +2304,14 @@ function showAllServersDown(){
 // regional blocks all differ. Each provider is probed on its movie AND TV
 // route with a no-cors fetch (rejects only on real network-level failure:
 // DNS, connect, TLS), timed with performance.now().
-const DIAG_PROVIDERS=['vidzee','2embedskin','vidlink','vidsrcsu','vixsrc','2embedcc','vidnest','vidfast','vidsrcto','vidrift','multiembed'];
+const DIAG_PROVIDERS=['vidzee','2embedskin','vidlink','vidsrcsu','vixsrc','2embedcc','vidnest','vidfast','vidsrcto','vidrift','multiembed','embedheaven'];
 const DIAG_MOVIE={id:27205,title:'Inception',name:'Inception',media_type:'movie'};
 const DIAG_TV={id:32118,title:'Generator Rex',name:'Generator Rex',media_type:'tv'};
 const netDiag={running:false};
 function diagBadges(p){
   const badges=[];
-  if(PROVIDER_ORDER.includes(p))badges.push('<span class="diag-badge live">Active</span>');
   const wd=providerStatusCache?.[p];
+  if(wd?.ok===true)badges.push('<span class="diag-badge live">Watchdog: live</span>');
   if(wd?.ok===false)badges.push('<span class="diag-badge wd-dead">Watchdog: dead</span>');
   return badges.join('');
 }
@@ -2408,13 +2438,12 @@ function prewarmNextProviders(){
 // reachable from THIS network. Reuses the HTTP cache so legit providers
 // resolve near-instantly after the iframe load warmed it.
 function probeProviderReachable(url){
-  const tryOnce=timeout=>new Promise(resolve=>{
+  return new Promise(resolve=>{
     let settled=false;
     const done=ok=>{if(!settled){settled=true;clearTimeout(timer);resolve(ok)}};
-    const timer=setTimeout(()=>done(false),timeout);
+    const timer=setTimeout(()=>done(false),4000);
     fetch(url,{mode:'no-cors'}).then(()=>done(true)).catch(()=>done(false));
   });
-  return tryOnce(5000).then(ok=>ok?true:tryOnce(8000));
 }
 function mountPlayer(){
   if(!state.selected)return;
@@ -2456,9 +2485,21 @@ function mountPlayer(){
     probeProviderReachable(url).then(reachable=>{
       if(attempt!==playerLoadAttempt||frame!==$('externalPlayer'))return;
       if(!reachable){
-        state.playerFailed=true;
-        $('playerStatusText').textContent='No response from '+providerLabel(state.currentProvider)+' on your connection — switching…';
-        failoverToNextServer(state.currentProvider);
+        if(providerStatusCache?.[state.currentProvider]?.ok===false){
+          state.playerFailed=true;
+          $('playerStatusText').textContent='No response from '+providerLabel(state.currentProvider)+' on your connection — switching…';
+          failoverToNextServer(state.currentProvider);
+          return;
+        }
+        // Brave Shields / private DNS can block a no-cors fetch while the
+        // iframe itself still loads. Never burn the whole ladder on that.
+        state.playerFailed=false;
+        $('playerStatusText').textContent='Could not verify '+providerLabel(state.currentProvider)+' — if the screen stays black, Switch server.';
+        clearTimeout(playerHintTimer);
+        playerHintTimer=setTimeout(()=>{
+          if(attempt!==playerLoadAttempt||!$('playerOverlay')?.classList.contains('open'))return;
+          $('playerStatusText').textContent='Still no picture? Switch server from the menu above; every other server stays available.';
+        },7000);
         return;
       }
       // A real response only confirms that the provider page responded; it does
@@ -2502,8 +2543,6 @@ function switchProvider(){state.currentProvider=$('providerSelect').value;state.
 function restartPlayer(){state.playerFailoverTried=[];mountPlayer()}
 
 async function navigatePlayerEpisode(direction){if(!state.selected||mediaType(state.selected)!=='tv')return;const button=direction>0?$('nextEpisodeButton'):$('previousEpisodeButton');button.disabled=true;$('playerStatusText').textContent='Finding episode…';try{const seasonData=await api(`/tv/${Number(state.selected.id)}/season/${state.currentSeason}`);const episodes=(seasonData.episodes||[]).filter(ep=>ep&&Number.isFinite(Number(ep.episode_number))).sort((a,b)=>a.episode_number-b.episode_number);let targetSeason=state.currentSeason,targetEpisode=state.currentEpisode+direction;const currentIndex=episodes.findIndex(ep=>Number(ep.episode_number)===state.currentEpisode);if(direction>0&&currentIndex>=0&&currentIndex<episodes.length-1)targetEpisode=Number(episodes[currentIndex+1].episode_number);else if(direction>0){const show=await api(`/tv/${Number(state.selected.id)}`);const seasons=(show.seasons||[]).filter(x=>Number(x.season_number)>state.currentSeason).sort((a,b)=>a.season_number-b.season_number);if(!seasons.length)throw new Error('There are no more episodes in this series.');targetSeason=Number(seasons[0].season_number);targetEpisode=1;}else if(currentIndex>0)targetEpisode=Number(episodes[currentIndex-1].episode_number);else if(direction<0&&state.currentEpisode===1&&state.currentSeason>1){const show=await api(`/tv/${Number(state.selected.id)}`);const seasons=(show.seasons||[]).filter(x=>Number(x.season_number)<state.currentSeason&&Number(x.episode_count)>0).sort((a,b)=>b.season_number-a.season_number);if(!seasons.length)throw new Error('This is the first available episode.');targetSeason=Number(seasons[0].season_number);const previousSeason=await api(`/tv/${Number(state.selected.id)}/season/${targetSeason}`);const last=(previousSeason.episodes||[]).filter(Boolean).sort((a,b)=>Number(a.episode_number)-Number(b.episode_number)).at(-1);if(!last)throw new Error('Could not find the previous episode.');targetEpisode=Number(last.episode_number);}else if(direction<0)throw new Error('This is the first available episode.');state.currentSeason=targetSeason;state.currentEpisode=targetEpisode;addToHistory(state.selected,targetSeason,targetEpisode);$('playerStatusText').textContent='Loading next episode…';mountPlayer()}catch(error){$('playerStatusText').textContent=error?.message||'Could not change episode.';toast(error?.message||'Could not change episode.')}finally{updatePlayerEpisodeNav();}}
-function switchProvider(){state.currentProvider=$('providerSelect').value;state.playerFailoverTried=[];mountPlayer()}
-function restartPlayer(){state.playerFailoverTried=[];mountPlayer()}
 function openExternalPlayer(){if(state.playerUrl)window.open(state.playerUrl,'_blank','noopener,noreferrer')}
 function togglePlayerFullscreen(){const frame=$('playerFrame'),modal=$('playerModal');if(document.fullscreenElement){document.exitFullscreen?.().catch?.(()=>{});return}const target=frame||modal;if(target?.requestFullscreen){target.requestFullscreen().catch(()=>{if(modal)modal.classList.toggle('cinema-mode')})}else if(modal)modal.classList.toggle('cinema-mode')}
 function addToHistory(item,season,episode){const previous=getHistory().find(x=>Number(x.id)===Number(item.id)&&mediaType(x)===mediaType(item));const sameEpisode=mediaType(item)!=='tv'||(Number(previous?.season)===Number(season)&&Number(previous?.episode)===Number(episode));const entry={id:Number(item.id),media_type:mediaType(item),title:titleOf(item),name:item.name,poster_path:item.poster_path||null,backdrop_path:item.backdrop_path||null,overview:item.overview||'',release_date:item.release_date||null,first_air_date:item.first_air_date||null,genre_ids:Array.isArray(item.genre_ids)?item.genre_ids.slice(0,8):[],vote_average:Number(item.vote_average)||0,vote_count:Number(item.vote_count)||0,watchedAt:Date.now(),season,episode,...(previous&&sameEpisode?{progressSeconds:Number(previous.progressSeconds)||0,durationSeconds:Number(previous.durationSeconds)||0}:{})};const list=getHistory().filter(x=>!(Number(x.id)===Number(item.id)&&mediaType(x)===mediaType(item)));list.unshift(entry);safeStore.set('cineframe_history',list.slice(0,100));persistLibraryItem('history',entry);renderContinue();schedulePersonalized()}

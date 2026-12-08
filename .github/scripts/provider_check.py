@@ -32,6 +32,7 @@ PROVIDERS = {
     "vidsrcto":   ("https://vidsrc.to/embed/movie/{id}",               "https://vidsrc.to/embed/tv/{id}/{s}/{e}"),
     "vidrift":    ("https://embed.vidrift.net/embed/movie/{id}",       "https://embed.vidrift.net/embed/tv/{id}/{s}/{e}"),
     "multiembed": ("https://multiembed.mov/?video_id={id}&tmdb=1",     "https://multiembed.mov/?video_id={id}&tmdb=1&s={s}&e={e}"),
+    "embedheaven": ("https://player.embedheaven.st/movie/{id}",        "https://player.embedheaven.st/tv/{id}/{s}/{e}"),
 }
 
 def probe(url):
