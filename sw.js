@@ -7,11 +7,11 @@
      so a truncated or stale response can never be served as "the app".
    - TMDB, provider embeds, Supabase and every cross-origin request are
      never intercepted. Non-navigation requests pass through untouched. */
-const CACHE = 'cineframe-shell-v29';
+const CACHE = 'cineframe-shell-v30';
 const IMAGES = 'cineframe-images-v1';
 // Kept in sync with <meta name="cf-shell"> in index.html. If the marker is
 // missing, the cached document is from another build and must not be served.
-const MARKER = 'cf-shell-v29';
+const MARKER = 'cf-shell-v30';
 
 async function cachedShellIsCurrent(cache) {
   try {
