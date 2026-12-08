@@ -24,7 +24,7 @@ CineFrame is a fast, clean way to watch anything from TMDB's huge catalog — tr
 
 ## About the stream sources
 
-Playback is handled by third-party public embed services (VidZee, 2Embed, VidLink, VidSrc.su in today's active lineup, with more kept in reserve). A scheduled watchdog probes all of them every day, publishes the results, and the app automatically avoids anything that's down — even for first-time visitors.
+Playback is handled by third-party public embed services — 12 providers in the live ladder, including VidZee, VixSrc, VidLink, VidNest, VidSrc.to, VidSrc.su, VidFast and EmbedHeaven. A scheduled watchdog probes all of them every day, publishes the results, and the app ranks the ladder by health and measured latency so dead servers are demoted automatically — even for first-time visitors.
 
 CineFrame does not host, store, or distribute any media. Title information and artwork come from TMDB; video streams come from those external services, and their availability can change at any time.
 
