@@ -5,7 +5,7 @@
      from cache and refreshed in the background for the next visit.
    - TMDB, provider embeds, Supabase and every cross-origin request are
      never intercepted. Non-navigation requests pass through untouched. */
-const CACHE = 'cineframe-shell-v24';
+const CACHE = 'cineframe-shell-v25';
 const IMAGES = 'cineframe-images-v1';
 
 
@@ -75,8 +75,11 @@ self.addEventListener('fetch', (event) => {
         const fresh = await fetch(request);
         if (fresh && fresh.ok) {
           cache.put(request, fresh.clone()).catch(() => {});
+          // Only enumerate the cache once it clearly exceeds the budget, then
+          // trim back to it. Enumerating after every image is needless work
+          // on the service worker during a scroll.
           const keys = await cache.keys();
-          if (keys.length > 200) {
+          if (keys.length > 220) {
             keys.slice(0, keys.length - 200).forEach((key) => cache.delete(key).catch(() => {}));
           }
         }
