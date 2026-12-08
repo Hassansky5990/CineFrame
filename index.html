@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="cf-shell" content="cf-shell-v26">
+<meta name="cf-shell" content="cf-shell-v27">
 <meta name="description" content="Discover movies, series and anime on CineFrame. Explore ratings, trailers, recommendations and your personal watchlist.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23e50914%22/%3E%3Cpath d=%22M22 14v36l29-18z%22 fill=%22white%22/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1117,7 +1117,17 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
   .nav button{padding:6px 14px;font-size:.8rem}
   .hero{margin-top:112px}
 }
-
+</style>
+<style id="perf-mobile">
+/* Phones pay for every backdrop-filter every frame while scrolling. The dark
+   theme reads the same with solid surfaces, so blur is reserved for nothing
+   that sits over a moving layer. */
+@media (max-width:1024px),(pointer:coarse){
+  .topbar.scrolled{background:#000!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 1px 0 var(--hair)!important}
+  .mobile-nav{background:#141416!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 10px 26px #0009!important}
+  .overlay{background:#000000e6!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .nav,.searchwrap input,.watch-btn,.account-btn,.quiet,.popular-arrow,.card-watch,.close,.detail-back,.video-thumb-play,.toast,.net-banner,.episode-watched,.zen-toggle,.back-top,.install-nudge{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
 </style>
 </head>
 <body>
@@ -1255,7 +1265,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
     <p class="auth-footnote">Your account is managed securely by Supabase. Never share your password or verification links.</p>
   </section>
 </div>
-<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.14.2</span></footer>
+<footer class="app-foot"><span>CineFrame</span><span aria-hidden="true">·</span><span id="versionBadge">v1.15.0</span></footer>
 <div class="install-nudge" id="installNudge" hidden role="region" aria-label="Install CineFrame"><span class="install-text">Install CineFrame — full-screen app, works offline</span><button class="install-go" id="installGo" type="button">Install</button><button class="install-close" id="installClose" type="button" aria-label="Dismiss">×</button></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
@@ -1264,7 +1274,7 @@ body.zen .home-shelf,body.zen .section{margin-top:8px}
 const API_BASE = '/api/tmdb-proxy';
 const IMG = 'https://image.tmdb.org/t/p/';
 const VIDRIFT_BASE = 'https://embed.vidrift.net/embed';
-const APP_VERSION = '1.14.2';
+const APP_VERSION = '1.15.0';
 // Provider lineup — bench-verified in TWO network regimes (healthy morning round
 // and a degraded round where several servers failed outright, i.e. garbage-wifi
 // conditions). Composite score = route success + speed + stability (jitter) +
@@ -1400,11 +1410,39 @@ const $ = id => document.getElementById(id);
 // mobile app layout, even if the browser is emulating a desktop viewport
 // (e.g. "Desktop site" mode). Desktop browsers keep the desktop layout.
 function isPhoneLayout(){return matchMedia('(max-width:760px)').matches||matchMedia('(max-width:1024px) and (pointer:coarse)').matches}
-function profileScopedKey(key){try{const p=safeStore.get('cineframe_active_profile','default');if(p&&p!=='default'&&['cineframe_watchlist','cineframe_history','cineframe_watched_eps'].includes(key))return key+'__'+p}catch(_){}return key}
-const safeStore = { get(key, fallback){try{key=profileScopedKey(key);const v=localStorage.getItem(key);return v===null?fallback:JSON.parse(v)}catch{return fallback}}, set(key,val){try{localStorage.setItem(profileScopedKey(key),JSON.stringify(val))}catch{}} };
+/* Device storage is read on hot paths (every card, every render). Parse each
+   key at most once per stored value instead of once per call. */
+let _activeProfileRaw=null,_activeProfileVal='default',_activeProfilePrimed=false;
+function rawActiveProfile(){
+  try{
+    const raw=localStorage.getItem('cineframe_active_profile');
+    if(_activeProfilePrimed&&raw===_activeProfileRaw)return _activeProfileVal;
+    _activeProfileRaw=raw;_activeProfilePrimed=true;
+    _activeProfileVal=raw===null?'default':(JSON.parse(raw)||'default');
+  }catch(_){_activeProfileVal='default'}
+  return _activeProfileVal;
+}
+function profileScopedKey(key){try{const p=rawActiveProfile();if(p&&p!=='default'&&['cineframe_watchlist','cineframe_history','cineframe_watched_eps'].includes(key))return key+'__'+p}catch(_){}return key}
+const _storeMemo=new Map();
+const safeStore = {
+  get(key, fallback){
+    try{
+      const scoped=profileScopedKey(key);
+      const raw=localStorage.getItem(scoped);
+      const hit=_storeMemo.get(scoped);
+      if(hit&&hit.primed&&hit.raw===raw)return hit.val;
+      let val;
+      try{val=raw===null?fallback:JSON.parse(raw)}catch(_){val=fallback}
+      _storeMemo.set(scoped,{raw,val,primed:true});
+      return val;
+    }catch(_){return fallback}
+  },
+  set(key,val){try{const scoped=profileScopedKey(key);localStorage.setItem(scoped,JSON.stringify(val));_storeMemo.delete(scoped)}catch(_){}}
+};
 const getWatchlist = () => { const v=safeStore.get('cineframe_watchlist', []); return Array.isArray(v)?v:[]; };
 const getHistory = () => { const v=safeStore.get('cineframe_history', []); return Array.isArray(v)?v:[]; };
 const libraryKey = (item) => `${mediaType(item)}:${Number(item.id)}`;
+function isInWatchlist(item){const id=Number(item.id),type=mediaType(item);return getWatchlist().some(x=>Number(x.id)===id&&mediaType(x)===type)}
 function toLibraryRow(item,userId,kind){
   const base={user_id:userId,item_id:Number(item.id),media_type:mediaType(item),item:normalize(item,mediaType(item)),updated_at:new Date(Number(item.updatedAt)||Date.now()).toISOString()};
   if(kind==='history')return {...base,watched_at:new Date(Number(item.watchedAt)||Date.now()).toISOString(),season:Number(item.season)||null,episode:Number(item.episode)||null};
@@ -1786,9 +1824,9 @@ function initNetworkGuard(){
   window.addEventListener('popstate',()=>{if(suppressPopBack){suppressPopBack=false;return}const stack=[...document.querySelectorAll('.overlay.open')];const top=stack.sort((a,b)=>(Number(getComputedStyle(a).zIndex)||80)-(Number(getComputedStyle(b).zIndex)||80)).at(-1);if(top)closeOverlay(top.id)});
 }
 function setLoadingRow(id,count=7){$(id).innerHTML=Array.from({length:count},()=>'<div class="movie-card"><div class="poster skeleton"></div><div class="card-copy"><div class="skeleton" style="height:13px;border-radius:4px"></div><div class="skeleton" style="height:10px;width:55%;margin-top:8px;border-radius:4px"></div></div></div>').join('')}
-function cardMarkup(item){const id=Number(item.id);const type=mediaType(item);state.itemCache[`${type}:${id}`]=normalize(item,type);const inList=getWatchlist().some(x=>Number(x.id)===id&&mediaType(x)===type);const ds=isDataSaver();const progressSeconds=Math.max(0,Number(item.progressSeconds)||0),durationSeconds=Math.max(0,Number(item.durationSeconds)||0);const progress=durationSeconds>0&&progressSeconds>0?Math.min(100,progressSeconds/durationSeconds*100):0;const subline=type==='tv'&&Number(item.season)>0&&Number(item.episode)>0?`S${Number(item.season)} · E${Number(item.episode)}`:null;return `<article class="movie-card${kidsBlocksItem(item)?' kids-hidden':''}" data-card-id="${id}" data-card-type="${type}"><button class="card-open" type="button" aria-label="Details for ${escapeHtml(titleOf(item))}" onclick="openDetailsById('${type}',${id})"><img class="poster" src="${posterOf(item,ds?'w185':'w342')}" srcset="${item?.poster_path&&!ds?`${IMG}w342${item.poster_path} 342w, ${IMG}w500${item.poster_path} 500w, ${IMG}w780${item.poster_path} 780w`:''}" sizes="${ds?'154px':'(max-width:760px) 44vw, 252px'}" alt="" loading="lazy" decoding="async" fetchpriority="low" onerror="imageFallback(this)"><div class="card-copy"><div class="card-title">${escapeHtml(titleOf(item))}</div><div class="card-meta"><span>${subline||yearOf(item)}</span><span class="score">${subline?'Continue episode':`★ ${ratingOf(item)}`}</span></div>${progress>0?`<div class="card-progress" role="img" aria-label="Watched ${Math.round(progress)} percent"><span style="width:${progress.toFixed(2)}%"></span></div>`:''}</div></button><button class="card-watch" onclick="toggleWatchlist(${id},'${type}',this)" aria-label="${inList?'Remove from':'Add to'} My List">${inList?'✓':'＋'}</button></article>`}
-function renderRow(id,items){const rowEl=$(id);if(!rowEl)return;rowEl.innerHTML=items?.length?items.slice(0,20).map(cardMarkup).join(''):'<div class="empty">No titles found.</div>';updateShelfForRow(id);syncWatchButtons()} 
-function syncWatchButtons(){document.querySelectorAll('.movie-card[data-card-id]').forEach(card=>{const id=card.dataset.cardId,type=card.dataset.cardType;const saved=getWatchlist().some(x=>Number(x.id)===Number(id)&&mediaType(x)===type);const button=card.querySelector('.card-watch');if(button){button.textContent=saved?'✓':'＋';button.setAttribute('aria-label',saved?'Remove from My List':'Add to My List')}})}
+function cardMarkup(item){const id=Number(item.id);const type=mediaType(item);state.itemCache[`${type}:${id}`]=normalize(item,type);const inList=isInWatchlist({id,media_type:type});const ds=isDataSaver();const progressSeconds=Math.max(0,Number(item.progressSeconds)||0),durationSeconds=Math.max(0,Number(item.durationSeconds)||0);const progress=durationSeconds>0&&progressSeconds>0?Math.min(100,progressSeconds/durationSeconds*100):0;const subline=type==='tv'&&Number(item.season)>0&&Number(item.episode)>0?`S${Number(item.season)} · E${Number(item.episode)}`:null;return `<article class="movie-card${kidsBlocksItem(item)?' kids-hidden':''}" data-card-id="${id}" data-card-type="${type}"><button class="card-open" type="button" aria-label="Details for ${escapeHtml(titleOf(item))}" onclick="openDetailsById('${type}',${id})"><img class="poster" src="${posterOf(item,ds?'w185':'w342')}" srcset="${item?.poster_path&&!ds?`${IMG}w342${item.poster_path} 342w, ${IMG}w500${item.poster_path} 500w, ${IMG}w780${item.poster_path} 780w`:''}" sizes="${ds?'154px':'(max-width:760px) 44vw, 252px'}" alt="" loading="lazy" decoding="async" fetchpriority="low" onerror="imageFallback(this)"><div class="card-copy"><div class="card-title">${escapeHtml(titleOf(item))}</div><div class="card-meta"><span>${subline||yearOf(item)}</span><span class="score">${subline?'Continue episode':`★ ${ratingOf(item)}`}</span></div>${progress>0?`<div class="card-progress" role="img" aria-label="Watched ${Math.round(progress)} percent"><span style="width:${progress.toFixed(2)}%"></span></div>`:''}</div></button><button class="card-watch" onclick="toggleWatchlist(${id},'${type}',this)" aria-label="${inList?'Remove from':'Add to'} My List">${inList?'✓':'＋'}</button></article>`}
+function renderRow(id,items){const rowEl=$(id);if(!rowEl)return;rowEl.innerHTML=items?.length?items.slice(0,16).map(cardMarkup).join(''):'<div class="empty">No titles found.</div>';updateShelfForRow(id);syncWatchButtons()} 
+function syncWatchButtons(){document.querySelectorAll('.movie-card[data-card-id]').forEach(card=>{const id=card.dataset.cardId,type=card.dataset.cardType;const saved=isInWatchlist({id,media_type:type});const button=card.querySelector('.card-watch');if(button){button.textContent=saved?'✓':'＋';button.setAttribute('aria-label',saved?'Remove from My List':'Add to My List')}})}
 function setHero(item){if(!item)return;state.hero=item;const resumeHit=getHistory().find(x=>Number(x.id)===Number(item.id)&&mediaType(x)===mediaType(item)&&Number(x.progressSeconds)>15);const resumeLabel=resumeHit?(mediaType(item)==='tv'?`Resume S${Number(resumeHit.season)||1} E${Number(resumeHit.episode)||1}`:'Resume'):null;state.heroResume=resumeHit?{season:Number(resumeHit.season)||1,episode:Number(resumeHit.episode)||1}:null;const back=backdropOf(item,isDataSaver()?'w300':isPhoneLayout()?'w780':'w1280');$('heroBackdrop').style.backgroundImage=back?`url("${back}")`:'';$('heroTitle').textContent=titleOf(item);$('heroOverview').textContent=item.overview||'Discover the details and find your next watch.';$('heroMeta').innerHTML=`<span class="rating">${ratingOf(item)==='NR'?'NR':`★ ${ratingOf(item)}`}</span><span>${yearOf(item)}</span><span class="tag">${mediaType(item)==='tv'?'SERIES':'MOVIE'}</span>${item.adult?'<span class="tag">18+</span>':''}`;$('heroPlay').querySelector('span').textContent=resumeLabel||'Play';}
 function shelfScrollStep(row){
   const card=row?.querySelector('.movie-card');
@@ -1846,14 +1884,16 @@ function updateRecommendationSlider(){
 function setupRecommendationSlider(){
   const row=$('recommendRow');
   if(!row)return;
-  row.addEventListener('scroll',updateRecommendationSlider,{passive:true});
+  let _recFrame=false;
+  row.addEventListener('scroll',()=>{if(_recFrame)return;_recFrame=true;requestAnimationFrame(()=>{_recFrame=false;updateRecommendationSlider()})},{passive:true});
   window.addEventListener('resize',updateRecommendationSlider,{passive:true});
   updateRecommendationSlider();
 }
 
 function setupHomeSliders(){
   document.querySelectorAll('.home-shelf .row-scroll').forEach(row=>{
-    row.addEventListener('scroll',()=>updateShelf(row.id),{passive:true});
+    let queued=false;
+    row.addEventListener('scroll',()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;updateShelf(row.id)})},{passive:true});
     updateShelf(row.id);
   });
   window.addEventListener('resize',()=>{
@@ -1914,7 +1954,7 @@ async function sendAccountPasswordReset(){if(!state.auth.client||!state.auth.use
 async function sendPasswordReset(){if(!state.auth.client){authFeedback('Supabase is not connected yet.','error');return}const email=$('authEmail').value.trim();if(!email){authFeedback('Enter your email address first.','error');$('authEmail').focus();return}const remaining=authEmailCooldownRemaining();if(remaining){authFeedback(authEmailCooldownMessage(),'error');return}const button=document.querySelector('.auth-link');if(button){button.disabled=true;button.textContent='Sending…'}try{const {error}=await state.auth.client.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});if(error)throw error;startAuthEmailCooldown(60);authFeedback('If this address is eligible, password reset instructions have been sent. Check your inbox and spam folder.','success')}catch(error){authFeedback(authEmailErrorMessage(error),'error');if(/rate.?limit|too many requests|over_email_send_rate_limit/i.test(String(error?.message||'')))startAuthEmailCooldown(60)}finally{if(button){button.disabled=false;button.textContent='Forgot password?'}}}
 async function signOutCineFrame(){if(!state.auth.client)return;try{const {error}=await state.auth.client.auth.signOut();if(error)throw error;state.auth.user=null;renderAccountButton();renderAuthPanel();closeOverlay('authOverlay');state.auth.libraryReady=false;if(state.auth.libraryChannel){await state.auth.client.removeChannel(state.auth.libraryChannel);state.auth.libraryChannel=null}safeStore.set('cineframe_watchlist',[]);safeStore.set('cineframe_history',[]);renderLibraryViews();toast('Signed out')}catch(error){$('authAccountFeedback').textContent=error?.message||'Could not sign out. Please try again.'}}
 
-async function init(){initializeAuth();initNetworkGuard();loadProviderStatus();applyDataSaverClass();checkWhatsNew();['trendingRow','top10Row','moviesRow','tvRow','ratedRow'].forEach(id=>setLoadingRow(id));setupHomeSliders();setupRecommendationSlider();loadHomeData();setInterval(()=>{if(document.hidden)return;if(isDataSaver())return;if($('hero')?.matches(':hover,:focus-within'))return;const pool=[...state.trending,...state.movies,...state.tv].filter(x=>x.backdrop_path&&x.overview);if(pool.length){const next=pool[Math.floor(Math.random()*pool.length)];if(next.id!==state.hero?.id)setHero(next)}},9000);updateWatchCount();renderContinue();setupSearch();populateYearFilter();{const qParam=new URLSearchParams(location.search).get('q');if(qParam&&qParam.trim()){const si=$('searchInput');if(si)si.value=qParam.trim();setTimeout(()=>startSearch(qParam.trim()),600)}}document.addEventListener('keydown',e=>{if(e.key==='Escape'){const top=[...document.querySelectorAll('.overlay.open')].at(-1);if(top)closeOverlay(top.id)}if(e.key==='Tab'){const top=[...document.querySelectorAll('.overlay.open')].at(-1);if(top){const focusables=overlayFocusables(top);if(!focusables.length)e.preventDefault();else{const first=focusables[0],last=focusables[focusables.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&(document.activeElement===last||!top.contains(document.activeElement))){e.preventDefault();first.focus()}}}}if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){e.preventDefault();$('searchInput').focus()}});document.addEventListener('click',e=>{const overlay=e.target.closest('.overlay.open');if(overlay&&e.target===overlay)closeOverlay(overlay.id)});window.addEventListener('message',handlePlayerMessage);
+async function init(){initializeAuth();initNetworkGuard();loadProviderStatus();applyDataSaverClass();checkWhatsNew();['trendingRow','top10Row','moviesRow','tvRow','ratedRow'].forEach(id=>setLoadingRow(id));setupHomeSliders();setupRecommendationSlider();loadHomeData();setInterval(()=>{if(document.hidden)return;if(isDataSaver())return;if($('hero')?.matches(':hover,:focus-within'))return;const pool=[...state.trending,...state.movies,...state.tv].filter(x=>x.backdrop_path&&x.overview);if(pool.length){const next=pool[Math.floor(Math.random()*pool.length)];if(next.id!==state.hero?.id)setHero(next)}},18000);updateWatchCount();renderContinue();setupSearch();populateYearFilter();{const qParam=new URLSearchParams(location.search).get('q');if(qParam&&qParam.trim()){const si=$('searchInput');if(si)si.value=qParam.trim();setTimeout(()=>startSearch(qParam.trim()),600)}}document.addEventListener('keydown',e=>{if(e.key==='Escape'){const top=[...document.querySelectorAll('.overlay.open')].at(-1);if(top)closeOverlay(top.id)}if(e.key==='Tab'){const top=[...document.querySelectorAll('.overlay.open')].at(-1);if(top){const focusables=overlayFocusables(top);if(!focusables.length)e.preventDefault();else{const first=focusables[0],last=focusables[focusables.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&(document.activeElement===last||!top.contains(document.activeElement))){e.preventDefault();first.focus()}}}}if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){e.preventDefault();$('searchInput').focus()}});document.addEventListener('click',e=>{const overlay=e.target.closest('.overlay.open');if(overlay&&e.target===overlay)closeOverlay(overlay.id)});window.addEventListener('message',handlePlayerMessage);
 {
   const st=$('playerStatusText'),vis=$('playerStatusVisible'),dot=$('playerStatusDot'),vd=$('playerStatusDotVisible');
   if(st&&vis)new MutationObserver(()=>{vis.textContent=st.textContent}).observe(st,{childList:true,characterData:true,subtree:true});
@@ -2992,7 +3032,8 @@ async function runSearch(reset,requestId=state.searchRequestId){const query=stat
   document.addEventListener('appinstalled',()=>$('installNudge')?.remove());
   if(deferred)maybeShow();
 })();
-window.addEventListener('scroll',()=>{document.querySelector('.topbar')?.classList.toggle('scrolled',window.scrollY>24);const b=$('backTop');if(b)b.classList.toggle('show',window.scrollY>500)},{passive:true});
+let _scrollFrame=false;
+window.addEventListener('scroll',()=>{if(_scrollFrame)return;_scrollFrame=true;requestAnimationFrame(()=>{_scrollFrame=false;document.querySelector('.topbar')?.classList.toggle('scrolled',window.scrollY>24);const b=$('backTop');if(b)b.classList.toggle('show',window.scrollY>500)})},{passive:true});
 (function(){const b=$('backTop');if(!b)return;b.addEventListener('click',()=>{buzz(8);const smooth=!matchMedia('(prefers-reduced-motion:reduce)').matches;window.scrollTo({top:0,behavior:smooth?'smooth':'auto'})});if(window.scrollY>500)b.classList.add('show')})();
 document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const c=e.target.closest&&e.target.closest('.movie-card');if(!c)return;const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/(r.width*1.5);c.style.setProperty('--mx',(px*100)+'%');c.style.setProperty('--my',(py*100)+'%');c.style.setProperty('--ry',((px-.5)*8)+'deg');c.style.setProperty('--rx',((.5-Math.min(py,1))*6)+'deg')},{passive:true});
 function hideSplash(){const s=$('splash');if(!s)return;s.classList.add('done');setTimeout(()=>s.remove(),650)}
