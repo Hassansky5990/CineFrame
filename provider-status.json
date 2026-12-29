@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-28T13:38:52Z",
+  "generated": "2026-12-29T13:00:09Z",
   "movie_id": 27205,
   "tv_id": 32118,
   "providers": {
@@ -8,17 +8,17 @@
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 425,
+        "latency_ms": 387,
         "blocking": "advisory"
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 279,
+        "latency_ms": 146,
         "blocking": "advisory"
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 425,
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 387,
       "blocking": "advisory"
     },
     "2embedskin": {
@@ -26,17 +26,17 @@
       "movie": {
         "ok": false,
         "status": 0,
-        "latency_ms": 165,
+        "latency_ms": 281,
         "error": "URLError"
       },
       "tv": {
         "ok": false,
         "status": 0,
-        "latency_ms": 199,
+        "latency_ms": 154,
         "error": "URLError"
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 199
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 281
     },
     "vidlink": {
       "ok": true,
@@ -49,162 +49,162 @@
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 182,
+        "latency_ms": 281,
         "blocking": ""
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 248
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 281
     },
     "vidsrcsu": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 606,
+        "latency_ms": 296,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 259,
+        "latency_ms": 191,
         "blocking": ""
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 606
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 296
     },
     "vixsrc": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 252,
+        "latency_ms": 239,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 216,
+        "latency_ms": 189,
         "blocking": ""
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 252
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 239
     },
     "2embedcc": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 1006,
+        "latency_ms": 856,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 970,
+        "latency_ms": 1124,
         "blocking": ""
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 1006
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 1124
     },
     "vidnest": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 251,
+        "latency_ms": 195,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 197,
+        "latency_ms": 164,
         "blocking": ""
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 251
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 195
     },
     "vidfast": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 355,
+        "latency_ms": 366,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 368,
+        "latency_ms": 276,
         "blocking": ""
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 368
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 366
     },
     "vidsrcto": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 372,
+        "latency_ms": 347,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 360,
+        "latency_ms": 332,
         "blocking": ""
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 372
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 347
     },
     "vidrift": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 534,
+        "latency_ms": 190,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 570,
+        "latency_ms": 1424,
         "blocking": ""
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 570
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 1424
     },
     "multiembed": {
       "ok": false,
       "movie": {
         "ok": false,
         "status": 403,
-        "latency_ms": 595
+        "latency_ms": 441
       },
       "tv": {
         "ok": false,
         "status": 403,
-        "latency_ms": 248
+        "latency_ms": 200
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 595
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 441
     },
     "embedheaven": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 654,
+        "latency_ms": 451,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 576,
+        "latency_ms": 322,
         "blocking": ""
       },
-      "checked_at": "2026-12-28T13:38:52Z",
-      "latency_ms": 654
+      "checked_at": "2026-12-29T13:00:09Z",
+      "latency_ms": 451
     }
   }
 }
