@@ -1,5 +1,5 @@
 {
-  "generated": "2027-01-01T13:08:52Z",
+  "generated": "2027-01-02T11:43:48Z",
   "movie_id": 27205,
   "tv_id": 32118,
   "providers": {
@@ -8,17 +8,17 @@
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 163,
+        "latency_ms": 500,
         "blocking": "advisory"
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 140,
+        "latency_ms": 232,
         "blocking": "advisory"
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 163,
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 500,
       "blocking": "advisory"
     },
     "2embedskin": {
@@ -26,109 +26,126 @@
       "movie": {
         "ok": false,
         "status": 0,
-        "latency_ms": 35,
+        "latency_ms": 168,
         "error": "URLError"
       },
       "tv": {
         "ok": false,
         "status": 0,
-        "latency_ms": 240,
+        "latency_ms": 231,
         "error": "URLError"
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 240
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 231
     },
     "vidlink": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 249,
+        "latency_ms": 263,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 207,
+        "latency_ms": 172,
         "blocking": ""
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 249
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 263
     },
     "vidsrcsu": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 565,
+        "latency_ms": 487,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 196,
+        "latency_ms": 340,
         "blocking": ""
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 565
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 487
     },
     "vixsrc": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 262,
+        "latency_ms": 241,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 207,
+        "latency_ms": 187,
         "blocking": ""
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 262
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 241
     },
     "2embedcc": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 1225,
+        "latency_ms": 948,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 1321,
+        "latency_ms": 998,
         "blocking": ""
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 1321
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 998
     },
     "vidnest": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 431,
+        "latency_ms": 440,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 317,
+        "latency_ms": 319,
         "blocking": ""
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 431
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 440
     },
     "vidfast": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 488,
+        "latency_ms": 464,
+        "blocking": ""
+      },
+      "tv": {
+        "ok": true,
+        "status": 200,
+        "latency_ms": 336,
+        "blocking": ""
+      },
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 464
+    },
+    "vidsrcto": {
+      "ok": true,
+      "movie": {
+        "ok": true,
+        "status": 200,
+        "latency_ms": 391,
         "blocking": ""
       },
       "tv": {
@@ -137,74 +154,56 @@
         "latency_ms": 306,
         "blocking": ""
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 488
-    },
-    "vidsrcto": {
-      "ok": true,
-      "movie": {
-        "ok": true,
-        "status": 200,
-        "latency_ms": 359,
-        "blocking": ""
-      },
-      "tv": {
-        "ok": true,
-        "status": 200,
-        "latency_ms": 321,
-        "blocking": ""
-      },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 359
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 391
     },
     "vidrift": {
       "ok": true,
       "movie": {
         "ok": true,
         "status": 200,
-        "latency_ms": 201,
+        "latency_ms": 407,
         "blocking": ""
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 1550,
+        "latency_ms": 295,
         "blocking": ""
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 1550
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 407
     },
     "multiembed": {
       "ok": false,
       "movie": {
         "ok": false,
         "status": 403,
-        "latency_ms": 529
+        "latency_ms": 356
       },
       "tv": {
         "ok": false,
         "status": 403,
-        "latency_ms": 191
+        "latency_ms": 190
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 529
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 356
     },
     "embedheaven": {
-      "ok": true,
+      "ok": false,
       "movie": {
-        "ok": true,
-        "status": 200,
-        "latency_ms": 493,
-        "blocking": ""
+        "ok": false,
+        "status": 404,
+        "latency_ms": 448
       },
       "tv": {
         "ok": true,
         "status": 200,
-        "latency_ms": 2665,
+        "latency_ms": 336,
         "blocking": ""
       },
-      "checked_at": "2027-01-01T13:08:52Z",
-      "latency_ms": 2665
+      "checked_at": "2027-01-02T11:43:48Z",
+      "latency_ms": 448
     }
   }
 }
